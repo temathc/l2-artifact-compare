@@ -39,6 +39,10 @@ const STAT_LABELS = {
   bowResist: 'Сопр. атакам из лука',
   weaponResist: 'Сопр. всем видам оружия',
   critAtkPower: 'Сила всех Крит. Атк.',
+  critAtkPowerFlat: 'Сила всех Крит. Атк., ед.',
+  critRateCap: 'Предел шанса Крит. Атк.',
+  elementalAttack: 'Атака всеми стихиями',
+  combatPower: 'Боевая мощь',
   normalCritAtkPower: 'Сила обычной Крит. Атк.',
   critDamageChance: 'Шанс получ. крит. урона',
   fixedDamageReceived: 'Фикс. получаемый урон',
@@ -106,7 +110,7 @@ const STAT_LABELS = {
   healProcPercent: 'Восстановление HP (при сраб.)',
   mpLeechChance: 'Вампиризм MP (шанс)',
   mpLeechPercent: 'Вампиризм MP (урон в MP)',
-  soulshotDamage: 'Урон зарядов души',
+  soulshotDamage: 'Урон зарядов души/духа',
 };
 
 // Печати Гирана: 125 шт. за 4000 L
@@ -127,6 +131,36 @@ function comparableStats(left, right) {
   return left.normalCritAtkPower != null || right.normalCritAtkPower != null
     ? [split(left), split(right)]
     : [left, right];
+}
+
+// Уровень 1 обозначает базовое благословение. На +9 известен только факт повышения предела.
+function weaponBlessingLevels() {
+  const bonuses = {
+    1: { skillPower: 2, combatPower: 2 },
+    5: { elementalAttack: 20 },
+    6: { pAtk: 130, mAtk: 170 },
+    7: { critRate: 5 },
+    8: { skillPower: 5 },
+    9: { critAtkPowerFlat: 150, critRateCap: 1 },
+    10: { soulshotDamage: 15 },
+  };
+  const levels = { 0: {} };
+  const total = {};
+  for (const [level, bonus] of Object.entries(bonuses)) {
+    for (const [key, value] of Object.entries(bonus)) {
+      total[key] = (total[key] ?? 0) + value;
+    }
+    levels[level] = { ...total };
+  }
+  return levels;
+}
+
+function evasionBootsStats(defenseBonus, skillCooldown = 0) {
+  return {
+    pDef: 59 + defenseBonus,
+    str: 1, int: 1, weightLimit: 1000, mDef: 10, maxHp: 200, speed: 8,
+    skillCooldown,
+  };
 }
 
 const ARTIFACTS = [
@@ -1247,6 +1281,29 @@ const ARTIFACTS = [
     },
   },
   {
+    id: 'evasion-boots',
+    name: 'Сапоги Уклонения',
+    shortName: 'Уклонения',
+    category: 'САПОГИ',
+    icon: 'assets/evasion-boots.png',
+    minLevel: 0,
+    maxLevel: 10,
+    levels: {
+      0: evasionBootsStats(0),
+      1: evasionBootsStats(4),
+      2: evasionBootsStats(8),
+      3: evasionBootsStats(12),
+      4: evasionBootsStats(21),
+      5: evasionBootsStats(30, -1),
+      6: evasionBootsStats(39, -2),
+      7: evasionBootsStats(48, -3),
+      8: evasionBootsStats(57, -5),
+      9: evasionBootsStats(66, -7),
+      10: evasionBootsStats(75, -10),
+    },
+    note: 'Физ. защита включает базовые 59 ед. С +5 дополнительная защита зависит от макс. HP. Она не входит в расчёт.',
+  },
+  {
     id: 'beleth-soul-eater',
     name: 'Поработитель Душ Белефа',
     shortName: 'Белеф',
@@ -1266,6 +1323,18 @@ const ARTIFACTS = [
       7: { soulshotDamage: 9.8 },
       8: { soulshotDamage: 11.2 },
     },
+  },
+  {
+    id: 'weapon-blessing',
+    name: 'Благословение оружия',
+    shortName: 'Благословение',
+    category: 'ОРУЖИЕ',
+    icon: 'assets/weapon-blessing.png',
+    minLevel: 0,
+    maxLevel: 10,
+    levelLabels: { 0: 'Нет', 1: 'База' },
+    levels: weaponBlessingLevels(),
+    note: 'Уровень выбирается отдельно от оружия. Бонусы базы и всех пройденных уровней складываются.',
   },
   {
     id: 'berserker-symbol',
@@ -1374,6 +1443,11 @@ const ANALYTICS_STAT_TIERS = [
     label: 'Физ. / Маг. Атк. / Защ.',
     keys: ['pAtk', 'mAtk', 'pAtkPct', 'mAtkPct', 'pDef', 'mDef'],
   },
+  {
+    label: 'Благословение оружия',
+    keys: ['combatPower', 'elementalAttack', 'critAtkPowerFlat', 'critRateCap'],
+    note: 'Вес предела шанса крита даёт баллы за сам эффект на +9. Точный процент неизвестен.',
+  },
 ];
 
 // Внутри группы для КПД: max или avg (физ.+маг.)
@@ -1398,8 +1472,8 @@ const ANALYTICS_STAT_KEY_WEIGHTS = {
   mAtkPct: 0.4,
 };
 
-// Веса групп (порядок как в ANALYTICS_STAT_TIERS): 6.8 → 4 → 2 → 4 → 1 → 1 → 1
-const ANALYTICS_TIER_WEIGHTS = [6.8, 4, 2, 4, 1, 1, 1];
+// Веса групп в порядке ANALYTICS_STAT_TIERS
+const ANALYTICS_TIER_WEIGHTS = [6.8, 4, 2, 4, 1, 1, 1, 1];
 
 const OTHER_UPGRADES = [
   {

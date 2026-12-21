@@ -21,6 +21,7 @@ const RESALE_COST_ARTIFACT_IDS = new Set([
   'brooch',
   'silence-gloves',
   'majestic-gloves',
+  'evasion-boots',
   'beleth-soul-eater',
   ...AppState.equipmentSlots.symbols.ids,
   'aden-soul-crystal-weapon',
@@ -301,6 +302,8 @@ function collectUpgradeEntries(id, aState, state) {
 }
 
 function formatStatDelta(key, delta) {
+  if (key === 'critRateCap') return delta > 0 ? 'Повышен предел шанса крита' : 'Снижен предел шанса крита';
+  if (key === 'skillCooldown') delta = -delta;
   const label = STAT_LABELS[key] ?? key;
   const sign = delta > 0 ? '+' : '';
   const rounded = Math.round(delta * 10) / 10;
@@ -469,6 +472,7 @@ function renderPrioritiesHtml(state) {
         <div class="analytics-tier-body">
           <div class="analytics-tier-title">${tier.label}</div>
           <div class="analytics-stat-weights">${weightRows}</div>
+          ${tier.note ? `<p class="equipment-note">${tier.note}</p>` : ''}
         </div>
       </li>
     `;
@@ -489,7 +493,7 @@ function renderPrioritiesHtml(state) {
     : '';
 
   const note = auto
-    ? 'Мощь/крит/PvE: вес = (1 + %/100) из полей выше. КД, СИЛ/ИНТ, атк/защита — вес вручную.'
+    ? 'Для мощности умений, критов в процентах и PvE вес равен 1 + %/100. Веса перезарядки, СИЛ, ИНТ, атаки, защиты и группы «Благословение оружия» задаются вручную.'
     : 'Множитель для расчёта балла — вводишь руками. Включение статов — галочками ниже.';
 
   return `

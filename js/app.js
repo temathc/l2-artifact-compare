@@ -48,10 +48,13 @@ const ARTIFACT_GROUPS = [
   },
   {
     title: 'Оружие / доспехи',
+    equipment: true,
     ids: [
+      'beleth-soul-eater',
+      'weapon-blessing',
       'silence-gloves',
       'majestic-gloves',
-      'beleth-soul-eater',
+      'evasion-boots',
     ],
   },
   { title: 'Символы', slot: 'symbols', ids: AppState.equipmentSlots.symbols.ids },
@@ -80,6 +83,7 @@ const RESALE_COST_ARTIFACT_IDS = new Set([
   'brooch',
   'silence-gloves',
   'majestic-gloves',
+  'evasion-boots',
   'beleth-soul-eater',
   ...AppState.equipmentSlots.symbols.ids,
   'aden-soul-crystal-weapon',
@@ -177,7 +181,7 @@ function getGroupedArtifacts() {
   const groups = ARTIFACT_GROUPS.map((group) => {
     const artifacts = group.ids.map((id) => byId.get(id)).filter(Boolean);
     artifacts.forEach((a) => used.add(a.id));
-    return { title: group.title, slot: group.slot, artifacts };
+    return { ...group, artifacts };
   });
   const rest = ARTIFACTS.filter((a) => !used.has(a.id));
   if (rest.length) groups.push({ title: 'Прочее', artifacts: rest });
@@ -292,6 +296,7 @@ function artifactIcon(artifact, variant) {
 
 function colHeadLabel(artifact, level, variant) {
   const lv = formatLevelLabel(artifact, level, variant);
+  if (artifact.id === 'weapon-blessing') return lv;
   if (isPointsUpgrade(artifact)) return `${lv} ур.`;
   if (!hasVariants(artifact)) return `Ур.${lv}`;
   return `${lv} · ${variantLabel(artifact, variant)}`;
@@ -347,6 +352,7 @@ function isPositiveDelta(key, delta) {
 
 function formatStatValue(key, value) {
   if (value == null) return '—';
+  if (key === 'critRateCap') return value ? 'Повышен' : '—';
   if (SEC_KEYS.includes(key)) return `${value} сек.`;
   if (PERCENT_KEYS.includes(key)) {
     return formatPercentDisplay(value);
@@ -362,6 +368,7 @@ function formatDelta(key, from, to) {
   const raw = toVal - fromVal;
 
   if (raw === 0) return { text: '0', positive: false };
+  if (key === 'critRateCap') return { text: raw > 0 ? 'Выше' : 'Ниже', positive: raw > 0 };
 
   if (SEC_KEYS.includes(key)) {
     const sign = raw > 0 ? '+' : '';
@@ -401,7 +408,8 @@ function hasKeyStatGrowth(artifact, aState) {
 function levelOptions(artifact, selected, variant) {
   const min = getMinLevel(artifact, variant);
   const max = getMaxLevel(artifact, variant);
-  return Array.from({ length: max - min + 1 }, (_, i) => min + i)
+  return Object.keys(getLevels(artifact, variant)).map(Number)
+    .filter((lv) => lv >= min && lv <= max)
     .map((lv) => `<option value="${lv}"${lv === selected ? ' selected' : ''}>${formatLevelLabel(artifact, lv, variant)}</option>`)
     .join('');
 }
@@ -676,6 +684,7 @@ function buildCompareHtml(artifact, aState, state) {
         ${baseRow}
         ${statRows}
       </div>
+      ${artifact.note ? `<p class="equipment-note">${artifact.note}</p>` : ''}
     </div>
   `;
 }
@@ -822,7 +831,6 @@ function createArtifactPanel(artifact, state, slot) {
     ${expanded ? buildCompareHtml(artifact, aState, state) : ''}
   `;
   if (slot) {
-    panel.classList.add('equipment-panel');
     panel.classList.toggle('in-reserve', !AppState.isEquipped(state, artifact.id));
     panel.querySelector('.panel-header').after(equipmentControl(artifact, state, slot));
   }
@@ -855,7 +863,9 @@ function render(state) {
     const grid = document.createElement('div');
     grid.className = 'artifact-group-grid';
     group.artifacts.forEach((artifact) => {
-      grid.appendChild(createArtifactPanel(artifact, state, group.slot));
+      const panel = createArtifactPanel(artifact, state, group.slot);
+      if (group.slot || group.equipment) panel.classList.add('equipment-panel');
+      grid.appendChild(panel);
     });
     section.appendChild(grid);
     list.appendChild(section);

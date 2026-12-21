@@ -2,8 +2,9 @@ const DEFAULT_ANALYTICS_TIER_KEYS = new Set(
   ANALYTICS_STAT_TIERS.flatMap((tier) => tier.keys),
 );
 
-// Веса только руками — без формулы (секции КД, СИЛ/ИНТ, атк/защита)
+// Веса без формулы остаются редактируемыми и в автоматическом режиме.
 const ANALYTICS_MANUAL_WEIGHT_STATS = new Set([
+  'combatPower', 'elementalAttack', 'critAtkPowerFlat', 'critRateCap',
   'skillCooldown',
   'str', 'int',
   'pAtk', 'mAtk', 'pAtkPct', 'mAtkPct', 'pDef', 'mDef',
