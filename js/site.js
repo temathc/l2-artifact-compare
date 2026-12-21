@@ -64,7 +64,7 @@ async function start() {
   addMenu(session);
   const entry = document.querySelector('script[data-entry]').dataset.entry;
   const script = document.createElement('script');
-  script.src = 'js/' + entry + '.js';
+  script.src = 'js/' + entry + '.js' + new URL(import.meta.url).search;
   await new Promise((resolve, reject) => {
     script.onload = resolve;
     script.onerror = () => reject(Error('Не удалось загрузить калькулятор.'));

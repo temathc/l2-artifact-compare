@@ -16,6 +16,34 @@ function escapeValue(value) {
 const PROFILE_IDS = ['main', 'twin', 'lowTwin'];
 const PROFILE_LABELS = { main: 'Основа', twin: 'Твин', lowTwin: 'Лоу твин' };
 
+// В старых сохранениях по умолчанию надеты первые предметы каждой группы.
+const equipmentSlots = {
+  symbols: { ids: ['fatality-symbol', 'berserker-symbol'], count: 1 },
+  rings: { ids: ['baium-ring', 'beleth-ring', 'queen-ant-ring'], count: 2 },
+};
+
+function equippedIds(state, slot) {
+  const { ids, count } = equipmentSlots[slot];
+  const saved = state.profiles[state.activeProfile].equipment?.[slot];
+  const selected = Array.isArray(saved) ? saved.filter(id => ids.includes(id)) : [];
+  return [...new Set([...selected, ...ids])].slice(0, count);
+}
+
+function isEquipped(state, id) {
+  const slot = Object.keys(equipmentSlots).find(key => equipmentSlots[key].ids.includes(id));
+  return !slot || equippedIds(state, slot).includes(id);
+}
+
+function equip(state, slot, id, replaceId) {
+  const selected = equippedIds(state, slot);
+  const index = selected.indexOf(replaceId);
+  if (index < 0 || !equipmentSlots[slot].ids.includes(id) || selected.includes(id)) return;
+  selected[index] = id;
+  const profile = state.profiles[state.activeProfile];
+  profile.equipment = { ...profile.equipment, [slot]: selected };
+  saveState(state);
+}
+
 const FARM_PROFILE_EXTRA = { main: false, twin: true, lowTwin: true };
 
 const FARM_WEEK_HOURS = 168;
@@ -456,6 +484,10 @@ function bindProfileSwitcher(onChange) {
 window.AppState = {
   start,
   escapeValue,
+  equipmentSlots,
+  equippedIds,
+  isEquipped,
+  equip,
   PROFILE_IDS,
   PROFILE_LABELS,
   FARM_SPOTS,

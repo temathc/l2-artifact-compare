@@ -40,8 +40,8 @@ const ANALYTICS_BUILD_RESOLVE_GROUPS = [
     magic: ['mSkillPower', 'skillPower'],
   },
   {
-    keys: ['critAtkPower', 'critSkillAtkPower', 'critSkillPower', 'pSkillCritAtkPower', 'mSkillCritAtkPower'],
-    physical: ['pSkillCritAtkPower', 'critSkillAtkPower', 'critAtkPower', 'critSkillPower'],
+    keys: ['critAtkPower', 'normalCritAtkPower', 'critSkillAtkPower', 'critSkillPower', 'pSkillCritAtkPower', 'mSkillCritAtkPower'],
+    physical: ['pSkillCritAtkPower', 'critSkillAtkPower', 'critAtkPower', 'critSkillPower', 'normalCritAtkPower'],
     magic: ['mSkillCritAtkPower', 'critSkillAtkPower', 'critAtkPower', 'critSkillPower'],
   },
   {

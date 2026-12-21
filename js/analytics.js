@@ -2,6 +2,7 @@ const AC = () => window.AnalyticsConfig;
 const saveState = (state) => AppState.saveState(state);
 
 const PERCENT_STAT_KEYS = new Set([
+  'normalCritAtkPower', 'infectionChance', 'infectionResist', 'imprisonmentChance',
   'skillPower', 'pSkillPower', 'mSkillPower', 'soulshotDamage', 'pveDamageBonus', 'pvpDamageBonus',
   'weaponDamageBonus', 'expSpBonus', 'pvpDamageReceived', 'debuffResist', 'critDamageReduction',
   'damageDealt', 'pDefPct', 'mDefPct', 'pAtkPct', 'mAtkPct', 'damageReceived', 'critDamageReceived',
@@ -21,12 +22,11 @@ const RESALE_COST_ARTIFACT_IDS = new Set([
   'silence-gloves',
   'majestic-gloves',
   'beleth-soul-eater',
-  'fatality-symbol',
+  ...AppState.equipmentSlots.symbols.ids,
   'aden-soul-crystal-weapon',
   'aden-soul-crystal-armor',
   'hardin-soul-crystal',
-  'baium-ring',
-  'beleth-ring',
+  ...AppState.equipmentSlots.rings.ids,
   'frintezza-necklace',
   'zaken-earring',
   'aztacan-earring',
@@ -165,7 +165,7 @@ function formatLevelLabel(artifact, level, variant) {
   if (variant && variant !== 'normal') {
     return `${artifactVariantLabel(variant)} ${level}`;
   }
-  return String(level);
+  return artifact.minLevel === 0 ? `+${level}` : String(level);
 }
 
 function formatVariantSuffix(fromVariant, toVariant) {
@@ -185,8 +185,10 @@ function statSortKey(key) {
 }
 
 function computeWeightedDeltas(artifact, from, to, fromVariant, toVariant, statConfig, character) {
-  const fromStats = getArtifactLevels(artifact, fromVariant)[from] ?? {};
-  const toStats = getArtifactLevels(artifact, toVariant)[to] ?? {};
+  const [fromStats, toStats] = comparableStats(
+    getArtifactLevels(artifact, fromVariant)[from] ?? {},
+    getArtifactLevels(artifact, toVariant)[to] ?? {},
+  );
   const displayDeltas = [];
   const deltas = [];
   let weightedScore = 0;
@@ -196,9 +198,11 @@ function computeWeightedDeltas(artifact, from, to, fromVariant, toVariant, statC
   const metaByKey = new Map();
 
   const allKeys = new Set([...Object.keys(fromStats), ...Object.keys(toStats)]);
+  if (artifact.baseMDef) allKeys.add('mDef');
   for (const key of allKeys) {
-    const fromVal = fromStats[key] ?? 0;
-    const toVal = toStats[key] ?? 0;
+    const base = key === 'mDef' ? artifact.baseMDef : null;
+    const fromVal = (fromStats[key] ?? 0) + (base?.[from] ?? 0);
+    const toVal = (toStats[key] ?? 0) + (base?.[to] ?? 0);
     const rawDelta = statEffectiveDelta(key, fromVal, toVal);
     if (Math.abs(rawDelta) < 1e-9) continue;
     deltaByKey.set(key, rawDelta);
@@ -310,6 +314,7 @@ function buildEfficiencyReport(state) {
   const rows = [];
 
   for (const [id, aState] of Object.entries(state.artifacts ?? {})) {
+    if (!AppState.isEquipped(state, id)) continue;
     const artifact = findArtifact(id);
     if (!artifact) continue;
 

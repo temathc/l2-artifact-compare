@@ -39,6 +39,7 @@ const STAT_LABELS = {
   bowResist: 'Сопр. атакам из лука',
   weaponResist: 'Сопр. всем видам оружия',
   critAtkPower: 'Сила всех Крит. Атк.',
+  normalCritAtkPower: 'Сила обычной Крит. Атк.',
   critDamageChance: 'Шанс получ. крит. урона',
   fixedDamageReceived: 'Фикс. получаемый урон',
   disarmResist: 'Сопр. лишению оружия',
@@ -92,6 +93,7 @@ const STAT_LABELS = {
   fearChance: 'Шанс устрашения',
   infectionChance: 'Шанс заражения',
   infectionResist: 'Сопротивление заражению',
+  imprisonmentChance: 'Шанс заточения',
   hpRecoveryBonus: 'Бонус восстановления HP',
   mpRecoveryBonus: 'Бонус восстановления MP',
   mpRecoveryRate: 'Бонус восстановления MP',
@@ -109,6 +111,23 @@ const STAT_LABELS = {
 
 // Печати Гирана: 125 шт. за 4000 L
 const GIRAN_SEAL_RATE = { seals: 125, coins: 4000 };
+
+// На +2 кольцо усиливает два типа критов, с +3 бонус общий для трёх типов.
+function comparableStats(left, right) {
+  function split(stats) {
+    if (stats.critAtkPower == null) return stats;
+    const { critAtkPower, ...rest } = stats;
+    return {
+      ...rest,
+      normalCritAtkPower: critAtkPower,
+      pSkillCritAtkPower: critAtkPower,
+      mSkillCritAtkPower: critAtkPower,
+    };
+  }
+  return left.normalCritAtkPower != null || right.normalCritAtkPower != null
+    ? [split(left), split(right)]
+    : [left, right];
+}
 
 const ARTIFACTS = [
   {
@@ -945,6 +964,26 @@ const ARTIFACTS = [
     },
   },
   {
+    // https://l2central.info/essence/items/6660.html
+    id: 'queen-ant-ring',
+    name: 'Кольцо Королевы Муравьев',
+    shortName: 'Королева Муравьев',
+    category: 'КОЛЬЦА',
+    icon: 'assets/queen-ant-ring.png',
+    minLevel: 0,
+    maxLevel: 6,
+    baseMDef: [0, 1, 2, 3, 6, 9, 12],
+    levels: {
+      0: { maxMp: 9, pAccuracy: 1, mAccuracy: 1, pAtkPct: 4, mAtkPct: 4, infectionChance: 10, infectionResist: 10 },
+      1: { maxMp: 15, pAccuracy: 2, mAccuracy: 2, pAtkPct: 6, mAtkPct: 6, infectionChance: 15, infectionResist: 15 },
+      2: { maxMp: 21, pAccuracy: 3, mAccuracy: 3, pAtkPct: 7, mAtkPct: 7, pDef: 35, mDef: 35, normalCritAtkPower: 10, mSkillCritAtkPower: 5, infectionChance: 20, infectionResist: 20 },
+      3: { maxMp: 30, pAccuracy: 4, mAccuracy: 4, pAtkPct: 9, mAtkPct: 9, pDef: 65, mDef: 65, critAtkPower: 10, infectionChance: 20, infectionResist: 20 },
+      4: { maxMp: 40, pAccuracy: 6, mAccuracy: 6, pAtkPct: 11, mAtkPct: 11, pDef: 95, mDef: 95, critAtkPower: 15, infectionChance: 20, infectionResist: 20 },
+      5: { maxMp: 50, pAccuracy: 10, mAccuracy: 10, pAtkPct: 15, mAtkPct: 15, pDef: 125, mDef: 125, critAtkPower: 20, infectionChance: 20, infectionResist: 20 },
+      6: { maxMp: 70, pAccuracy: 15, mAccuracy: 15, pAtkPct: 20, mAtkPct: 20, pDef: 200, mDef: 200, critAtkPower: 23, infectionChance: 20, infectionResist: 20, imprisonmentChance: 5, imprisonmentResist: 5 },
+    },
+  },
+  {
     id: 'frintezza-necklace',
     name: 'Ожерелье Фринтезы',
     shortName: 'Фринтеза',
@@ -1229,6 +1268,29 @@ const ARTIFACTS = [
     },
   },
   {
+    id: 'berserker-symbol',
+    name: 'Символ Берсерка',
+    shortName: 'Берсерка',
+    category: 'СИМВОЛЫ',
+    icon: 'assets/berserker-symbol.png',
+    minLevel: 0,
+    // https://l2central.info/essence/items/96937.html
+    maxLevel: 10,
+    levels: {
+      0: { skillPower: 1, mDef: 100 },
+      1: { skillPower: 1, mDef: 100, pDef: 4 },
+      2: { skillPower: 1, mDef: 100, pDef: 8 },
+      3: { skillPower: 1, mDef: 100, pDef: 12 },
+      4: { skillPower: 1, mDef: 100, pDef: 21 },
+      5: { skillPower: 2, mDef: 200, pDef: 30 },
+      6: { skillPower: 3, mDef: 220, pDef: 39 },
+      7: { skillPower: 4, mDef: 240, pDef: 48 },
+      8: { skillPower: 5, mDef: 260, pDef: 57 },
+      9: { skillPower: 6, mDef: 280, pDef: 66, maxHp: 200 },
+      10: { skillPower: 7, mDef: 300, pDef: 75, maxHp: 500 },
+    },
+  },
+  {
     id: 'fatality-symbol',
     name: 'Символ Фатальности',
     shortName: 'Фатальности',
@@ -1289,7 +1351,7 @@ const ANALYTICS_STAT_TIERS = [
   {
     label: 'Сила критов',
     keys: [
-      'critAtkPower', 'critSkillAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower', 'critSkillPower',
+      'critAtkPower', 'normalCritAtkPower', 'critSkillAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower', 'critSkillPower',
     ],
   },
   {

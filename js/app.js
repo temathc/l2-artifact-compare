@@ -52,9 +52,9 @@ const ARTIFACT_GROUPS = [
       'silence-gloves',
       'majestic-gloves',
       'beleth-soul-eater',
-      'fatality-symbol',
     ],
   },
+  { title: 'Символы', slot: 'symbols', ids: AppState.equipmentSlots.symbols.ids },
   {
     title: 'Кристаллы',
     ids: [
@@ -63,11 +63,10 @@ const ARTIFACT_GROUPS = [
       'hardin-soul-crystal',
     ],
   },
+  { title: 'Кольца', slot: 'rings', ids: AppState.equipmentSlots.rings.ids },
   {
     title: 'Бижутерия',
     ids: [
-      'baium-ring',
-      'beleth-ring',
       'frintezza-necklace',
       'zaken-earring',
       'aztacan-earring',
@@ -82,12 +81,11 @@ const RESALE_COST_ARTIFACT_IDS = new Set([
   'silence-gloves',
   'majestic-gloves',
   'beleth-soul-eater',
-  'fatality-symbol',
+  ...AppState.equipmentSlots.symbols.ids,
   'aden-soul-crystal-weapon',
   'aden-soul-crystal-armor',
   'hardin-soul-crystal',
-  'baium-ring',
-  'beleth-ring',
+  ...AppState.equipmentSlots.rings.ids,
   'frintezza-necklace',
   'zaken-earring',
   'aztacan-earring',
@@ -179,7 +177,7 @@ function getGroupedArtifacts() {
   const groups = ARTIFACT_GROUPS.map((group) => {
     const artifacts = group.ids.map((id) => byId.get(id)).filter(Boolean);
     artifacts.forEach((a) => used.add(a.id));
-    return { title: group.title, artifacts };
+    return { title: group.title, slot: group.slot, artifacts };
   });
   const rest = ARTIFACTS.filter((a) => !used.has(a.id));
   if (rest.length) groups.push({ title: 'Прочее', artifacts: rest });
@@ -300,6 +298,7 @@ function colHeadLabel(artifact, level, variant) {
 }
 
 const PERCENT_KEYS = [
+  'normalCritAtkPower', 'imprisonmentChance',
   'pveDamageBonus', 'pvpDamageBonus', 'weaponDamageBonus', 'expSpBonus', 'pvpDamageReceived', 'debuffResist', 'critDamageReduction', 'damageDealt',
   'pDefPct', 'mDefPct', 'pAtkPct', 'mAtkPct', 'damageReceived', 'critDamageReceived', 'critSkillPower', 'procChance',
   'paralysisResist', 'imprisonmentResist', 'sleepResist', 'holdResist', 'shockResist', 'silenceResist', 'fearResist', 'pullResist', 'knockbackResist', 'suppressionResist', 'pveDamageReceived',
@@ -581,30 +580,34 @@ function buildCompareHtml(artifact, aState, state) {
   const targetVariant = aState.targetVariant ?? 'normal';
   const dailyCoins = calcDailyCoinsTotal(state);
 
-  const currentStats = getLevels(artifact, variant)[level] ?? {};
-  const targetStats = getLevels(artifact, targetVariant)[targetLevel] ?? {};
+  const [currentStats, targetStats] = comparableStats(
+    getLevels(artifact, variant)[level] ?? {},
+    getLevels(artifact, targetVariant)[targetLevel] ?? {},
+  );
   const statKeys = getAllStatKeys(artifact, currentStats, targetStats, variant, targetVariant);
   const ck = costKey(level, targetLevel, hasVariants(artifact) ? variant : null, hasVariants(artifact) ? targetVariant : null);
   const cost = aState.costs[ck] || '';
   const resaleCost = aState.resaleCosts?.[ck] || '';
   const netCost = Math.max(parseFarmValue(cost) - parseFarmValue(resaleCost), 0);
 
-  const statRows = statKeys
-    .map((key) => {
-      const delta = formatDelta(key, currentStats[key], targetStats[key]);
-      const deltaCell = !delta
-        ? '<div class="cell">—</div>'
-        : `<div class="cell ${deltaClass(delta)}">${delta.text}</div>`;
-      return `
-        <div class="compare-row">
-          <div class="cell cell-label">${STAT_LABELS[key]}</div>
-          <div class="cell">${formatStatValue(key, currentStats[key])}</div>
-          <div class="cell cell-next">${formatStatValue(key, targetStats[key])}</div>
-          ${deltaCell}
-        </div>
-      `;
-    })
-    .join('');
+  function statRow(key, label, from, to) {
+    const delta = formatDelta(key, from, to);
+    const deltaCell = !delta
+      ? '<div class="cell">—</div>'
+      : `<div class="cell ${deltaClass(delta)}">${delta.text}</div>`;
+    return `
+      <div class="compare-row">
+        <div class="cell cell-label">${label}</div>
+        <div class="cell">${formatStatValue(key, from)}</div>
+        <div class="cell cell-next">${formatStatValue(key, to)}</div>
+        ${deltaCell}
+      </div>
+    `;
+  }
+  const statRows = statKeys.map(key => statRow(key, STAT_LABELS[key], currentStats[key], targetStats[key])).join('');
+  const baseRow = artifact.baseMDef
+    ? statRow('mDef', 'Маг. Защ. (база)', artifact.baseMDef[level], artifact.baseMDef[targetLevel])
+    : '';
 
   const id = artifact.id;
   const variantCtrls = hasVariants(artifact)
@@ -670,6 +673,7 @@ function buildCompareHtml(artifact, aState, state) {
           <div class="cell cell-next-head">${colHeadLabel(artifact, targetLevel, targetVariant)}</div>
           <div class="cell cell-delta-head">Прирост</div>
         </div>
+        ${baseRow}
         ${statRows}
       </div>
     </div>
@@ -746,7 +750,48 @@ function tileUpgradeHtml(artifact, aState) {
   return `${from}${fromStar}→${to}${toStar}`;
 }
 
-function createArtifactPanel(artifact, state) {
+function equipmentControl(artifact, state, slot) {
+  const selected = AppState.equippedIds(state, slot);
+  const bar = document.createElement('div');
+  bar.className = 'equipment-bar';
+  const ring = slot === 'rings';
+  if (selected.includes(artifact.id)) {
+    bar.classList.add('is-equipped');
+    bar.textContent = ring ? '✓ Надето' : '✓ Надет';
+    return bar;
+  }
+
+  const replace = oldId => {
+    AppState.equip(state, slot, artifact.id, oldId);
+    render(state);
+    document.querySelector(`.artifact-panel[data-id="${artifact.id}"] .panel-header`)?.focus({ preventScroll: true });
+  };
+  bar.textContent = 'В запасе';
+  if (ring) {
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', `Какое кольцо снять, чтобы надеть ${artifact.name}?`);
+    const prompt = new Option('Надеть вместо…', '', true, true);
+    prompt.disabled = true;
+    select.add(prompt);
+    for (const id of selected) {
+      const current = findItem(id);
+      const level = getArtifactState(state, id).level;
+      select.add(new Option(`${current.name} +${level}`, id));
+    }
+    select.addEventListener('change', () => replace(select.value));
+    bar.append(select);
+  } else {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Надеть';
+    button.setAttribute('aria-label', `Надеть ${artifact.name}`);
+    button.addEventListener('click', () => replace(selected[0]));
+    bar.append(button);
+  }
+  return bar;
+}
+
+function createArtifactPanel(artifact, state, slot) {
   const aState = getArtifactState(state, artifact.id);
   const expanded = isExpanded(state, artifact.id);
   const keyStat = hasKeyStatGrowth(artifact, aState);
@@ -776,6 +821,11 @@ function createArtifactPanel(artifact, state) {
     </button>
     ${expanded ? buildCompareHtml(artifact, aState, state) : ''}
   `;
+  if (slot) {
+    panel.classList.add('equipment-panel');
+    panel.classList.toggle('in-reserve', !AppState.isEquipped(state, artifact.id));
+    panel.querySelector('.panel-header').after(equipmentControl(artifact, state, slot));
+  }
   return panel;
 }
 
@@ -792,13 +842,20 @@ function render(state) {
       const title = document.createElement('h2');
       title.className = 'artifact-group-title';
       title.textContent = group.title;
+      if (group.slot) {
+        const { count, ids } = AppState.equipmentSlots[group.slot];
+        const hint = document.createElement('span');
+        hint.className = 'equipment-count';
+        hint.textContent = `В КПД · ${count} из ${ids.length}`;
+        title.append(hint);
+      }
       section.appendChild(title);
     }
 
     const grid = document.createElement('div');
     grid.className = 'artifact-group-grid';
     group.artifacts.forEach((artifact) => {
-      grid.appendChild(createArtifactPanel(artifact, state));
+      grid.appendChild(createArtifactPanel(artifact, state, group.slot));
     });
     section.appendChild(grid);
     list.appendChild(section);
