@@ -67,14 +67,8 @@ const ARTIFACT_GROUPS = [
     ],
   },
   { title: 'Кольца', slot: 'rings', ids: AppState.equipmentSlots.rings.ids },
-  {
-    title: 'Бижутерия',
-    ids: [
-      'frintezza-necklace',
-      'zaken-earring',
-      'aztacan-earring',
-    ],
-  },
+  { title: 'Серьги', slot: 'earrings', ids: AppState.equipmentSlots.earrings.ids },
+  { title: 'Ожерелья', ids: ['frintezza-necklace'] },
 ];
 
 const RESALE_COST_ARTIFACT_IDS = new Set([
@@ -90,9 +84,8 @@ const RESALE_COST_ARTIFACT_IDS = new Set([
   'aden-soul-crystal-armor',
   'hardin-soul-crystal',
   ...AppState.equipmentSlots.rings.ids,
+  ...AppState.equipmentSlots.earrings.ids,
   'frintezza-necklace',
-  'zaken-earring',
-  'aztacan-earring',
   'hell-island-talisman',
 ]);
 
@@ -614,7 +607,7 @@ function buildCompareHtml(artifact, aState, state) {
   }
   const statRows = statKeys.map(key => statRow(key, STAT_LABELS[key], currentStats[key], targetStats[key])).join('');
   const baseRow = artifact.baseMDef
-    ? statRow('mDef', 'Маг. Защ. (база)', artifact.baseMDef[level], artifact.baseMDef[targetLevel])
+    ? statRow('mDef', 'Маг. Защ. (заточка)', artifact.baseMDef[level], artifact.baseMDef[targetLevel])
     : '';
 
   const id = artifact.id;
@@ -763,10 +756,9 @@ function equipmentControl(artifact, state, slot) {
   const selected = AppState.equippedIds(state, slot);
   const bar = document.createElement('div');
   bar.className = 'equipment-bar';
-  const ring = slot === 'rings';
   if (selected.includes(artifact.id)) {
     bar.classList.add('is-equipped');
-    bar.textContent = ring ? '✓ Надето' : '✓ Надет';
+    bar.textContent = { symbols: '✓ Надет', rings: '✓ Надето', earrings: '✓ Надета' }[slot];
     return bar;
   }
 
@@ -776,9 +768,10 @@ function equipmentControl(artifact, state, slot) {
     document.querySelector(`.artifact-panel[data-id="${artifact.id}"] .panel-header`)?.focus({ preventScroll: true });
   };
   bar.textContent = 'В запасе';
-  if (ring) {
+  if (selected.length > 1) {
     const select = document.createElement('select');
-    select.setAttribute('aria-label', `Какое кольцо снять, чтобы надеть ${artifact.name}?`);
+    const question = slot === 'earrings' ? 'Какую серьгу снять' : 'Какое кольцо снять';
+    select.setAttribute('aria-label', `${question}, чтобы надеть «${artifact.name}»?`);
     const prompt = new Option('Надеть вместо…', '', true, true);
     prompt.disabled = true;
     select.add(prompt);

@@ -20,6 +20,7 @@ const PROFILE_LABELS = { main: 'Основа', twin: 'Твин', lowTwin: 'Ло�
 const equipmentSlots = {
   symbols: { ids: ['fatality-symbol', 'berserker-symbol'], count: 1 },
   rings: { ids: ['baium-ring', 'beleth-ring', 'queen-ant-ring'], count: 2 },
+  earrings: { ids: ['zaken-earring', 'aztacan-earring', 'orfen-earring'], count: 2 },
 };
 
 function equippedIds(state, slot) {

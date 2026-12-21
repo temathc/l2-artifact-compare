@@ -28,9 +28,8 @@ const RESALE_COST_ARTIFACT_IDS = new Set([
   'aden-soul-crystal-armor',
   'hardin-soul-crystal',
   ...AppState.equipmentSlots.rings.ids,
+  ...AppState.equipmentSlots.earrings.ids,
   'frintezza-necklace',
-  'zaken-earring',
-  'aztacan-earring',
   'hell-island-talisman',
 ]);
 
@@ -175,8 +174,10 @@ function formatVariantSuffix(fromVariant, toVariant) {
   return ` (${artifactVariantLabel(fromVariant)}→${artifactVariantLabel(toVariant)})`;
 }
 
+const REDUCTION_STATS = new Set(['skillCooldown', 'mpCost', 'damageReceived']);
+
 function statEffectiveDelta(key, fromVal, toVal) {
-  if (key === 'skillCooldown') return fromVal - toVal;
+  if (REDUCTION_STATS.has(key)) return fromVal - toVal;
   return toVal - fromVal;
 }
 
@@ -303,7 +304,7 @@ function collectUpgradeEntries(id, aState, state) {
 
 function formatStatDelta(key, delta) {
   if (key === 'critRateCap') return delta > 0 ? 'Повышен предел шанса крита' : 'Снижен предел шанса крита';
-  if (key === 'skillCooldown') delta = -delta;
+  if (REDUCTION_STATS.has(key)) delta = -delta;
   const label = STAT_LABELS[key] ?? key;
   const sign = delta > 0 ? '+' : '';
   const rounded = Math.round(delta * 10) / 10;

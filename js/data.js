@@ -1072,6 +1072,27 @@ const ARTIFACTS = [
     },
   },
   {
+    // https://l2central.info/essence/items/6661.html
+    id: 'orfen-earring',
+    name: 'Серьга Орфен',
+    shortName: 'Орфен',
+    category: 'СЕРЬГИ',
+    icon: 'assets/orfen-earring.png',
+    minLevel: 0,
+    maxLevel: 6,
+    baseMDef: [0, 1, 2, 3, 6, 9, 12],
+    note: 'У серьги 89 ед. магической защиты до заточки. В таблице показаны прибавки от модификации.',
+    levels: {
+      0: { maxMp: 19, healingReceived: 2, mpCost: -5, mpRecoveryBonus: 2, holdChance: 10, fearChance: 5, silenceChance: 5, holdResist: 10, fearResist: 5, silenceResist: 5, pveDamageBonus: 0.5 },
+      1: { maxMp: 25, healingReceived: 4, mpCost: -7, mpRecoveryBonus: 2, holdChance: 15, fearChance: 10, silenceChance: 10, holdResist: 15, fearResist: 10, silenceResist: 10, pveDamageBonus: 1 },
+      2: { maxMp: 31, healingReceived: 6, mpCost: -8, mpRecoveryBonus: 4, holdChance: 20, fearChance: 15, silenceChance: 15, holdResist: 20, fearResist: 15, silenceResist: 15, pveDamageBonus: 1.5 },
+      3: { maxMp: 40, pAtk: 50, mAtk: 50, pDef: 100, mDef: 100, healingReceived: 8, mpCost: -9, mpRecoveryBonus: 4, holdChance: 20, fearChance: 15, silenceChance: 15, holdResist: 20, fearResist: 15, silenceResist: 15, pveDamageBonus: 2 },
+      4: { maxMp: 50, pAtk: 100, mAtk: 100, pDef: 200, mDef: 200, healingReceived: 10, mpCost: -10, mpRecoveryBonus: 6, holdChance: 20, fearChance: 15, silenceChance: 15, holdResist: 20, fearResist: 15, silenceResist: 15, pveDamageBonus: 2.5, damageReceived: -1 },
+      5: { maxMp: 60, pAtk: 200, mAtk: 200, pDef: 300, mDef: 300, healingReceived: 15, mpCost: -11, mpRecoveryBonus: 8, holdChance: 20, fearChance: 15, silenceChance: 15, holdResist: 20, fearResist: 15, silenceResist: 15, pveDamageBonus: 3, damageReceived: -2 },
+      6: { maxMp: 80, pAtk: 300, mAtk: 500, pDef: 400, mDef: 400, healingReceived: 15, mpCost: -12, mpRecoveryBonus: 10, holdChance: 20, fearChance: 20, silenceChance: 20, holdResist: 20, fearResist: 20, silenceResist: 20, pveDamageBonus: 4, damageReceived: -5 },
+    },
+  },
+  {
     id: 'aden-soul-crystal-weapon',
     name: 'Кристалл Души Адена — Оружие',
     shortName: 'КД Адена',
