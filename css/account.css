@@ -1,0 +1,96 @@
+html[data-locked] body > :not(.gate) { display: none; }
+.gate {
+  --gold: #efc580;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: radial-gradient(ellipse at 50% 32%, #202038, #0e0e1a 70%);
+  padding: 28px 20px;
+  color: #e6e9f4;
+  font-size: 15px;
+  line-height: 1.45;
+  color-scheme: dark;
+}
+.signin { width: min(100%, 340px); }
+.signin h1 {
+  margin: 14px 0 32px;
+  text-align: center;
+  letter-spacing: .01em;
+  font-weight: 600;
+  font-size: 27px;
+}
+.signin-mark { display: block; margin: auto; color: var(--gold); }
+.signin label {
+  display: block;
+  margin: 18px 0 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #c4c6da;
+}
+.signin input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 10px 14px;
+  border-radius: 7px;
+  border: 1px solid #454861;
+  background: #111123;
+  color: #f0f3ff;
+  font: inherit;
+  font-size: 16px;
+}
+.signin input:focus { border-color: #9abfff; outline: 2px solid #8ab4ff30; }
+.signin-password { position: relative; }
+.signin-password input { padding-right: 50px; }
+.signin button, .account button {
+  cursor: pointer;
+  font: inherit;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+.signin button:focus-visible, .account button:focus-visible,
+.account summary:focus-visible { outline: 2px solid #9abfff; outline-offset: 3px; }
+.signin .reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: #afb7d4;
+}
+.reveal[aria-pressed=false] line { display: none; }
+.signin .enter {
+  width: 100%;
+  min-height: 47px;
+  margin-top: 26px;
+  background: var(--gold);
+  border-radius: 7px;
+  color: #241a0c;
+  font-weight: 650;
+}
+.signin .enter:hover { background: #ffda99; }
+.signin .enter:disabled { opacity: .7; cursor: progress; }
+.signin [role=alert] { min-height: 44px; margin-top: 12px; color: #ffaaaa; text-align: center; }
+.account { margin-left: auto; position: relative; font-size: 13px; }
+.account summary { cursor: pointer; color: #e8bf7b; padding: 5px 8px; }
+.account-menu {
+  z-index: 20;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: min(258px, calc(100vw - 28px));
+  padding: 6px;
+  border: 1px solid #3c4260;
+  border-radius: 8px;
+  background: #19192b;
+  box-shadow: 0 12px 30px #04040a88;
+}
+.account-menu p { font-size: 12px; line-height: 1.45; color: #b6bad2; padding: 8px 10px; }
+.account-menu button { display: block; width: 100%; padding: 10px; color: #cedfff; text-align: left; }
+.account-menu button:hover { background: #292b44; }
+.account-menu button:last-child { border-top: 1px solid #33334d; color: #efc580; }
+.save-alert { padding: 10px 14px; color: #ffd6b3; background: #4a2028; font-size: 14px; }

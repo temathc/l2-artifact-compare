@@ -1,0 +1,9 @@
+.DS_Store
+.cursor/
+.env*
+user-state*.json
+*.local
+*.txt
+*.l2save
+node_modules/
+__pycache__/

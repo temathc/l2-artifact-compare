@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru" data-locked>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'" />
+  <title>L2 — сравнение артефактов</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/account.css" />
+  <link rel="icon" href="assets/hero-crown.png" />
+</head>
+<body>
+  <header>
+    <h1>Артефакты L2</h1>
+    <nav class="site-nav" data-site-nav></nav>
+    <script src="js/state.js"></script>
+    <script src="js/nav.js"></script>
+    <label class="ludka-toggle">
+      <input type="checkbox" data-ludka-enabled />
+      Лудка на сравнении
+    </label>
+    <div class="header-farm-row">
+      <div class="farm-block">
+      <div class="farm-plan-head">
+        <span class="farm-title">Фарм</span>
+        <label class="farm-field farm-rate">Курс (10 →) <input type="text" data-farm-rate inputmode="decimal" placeholder="150" /></label>
+      </div>
+      <div class="farm-plan-wrap" data-farm-plan></div>
+      <table class="farm-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Час</th>
+            <th>Сутки</th>
+            <th>Неделя</th>
+            <th>Месяц</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="farm-label">Основа</td>
+            <td data-farm-out="main-hour"></td>
+            <td data-farm-out="main-day"></td>
+            <td data-farm-out="main-week"></td>
+            <td data-farm-out="main-month"></td>
+          </tr>
+          <tr>
+            <td class="farm-label">Твин</td>
+            <td data-farm-out="twin-hour"></td>
+            <td data-farm-out="twin-day"></td>
+            <td data-farm-out="twin-week"></td>
+            <td data-farm-out="twin-month"></td>
+          </tr>
+          <tr>
+            <td class="farm-label">Лоу твин</td>
+            <td data-farm-out="lowTwin-hour"></td>
+            <td data-farm-out="lowTwin-day"></td>
+            <td data-farm-out="lowTwin-week"></td>
+            <td data-farm-out="lowTwin-month"></td>
+          </tr>
+          <tr class="farm-total-row">
+            <td class="farm-label">Итого</td>
+            <td data-farm-out="total-hour"></td>
+            <td data-farm-out="total-day"></td>
+            <td data-farm-out="total-week"></td>
+            <td data-farm-out="total-month"></td>
+          </tr>
+          <tr class="farm-coins-row">
+            <td class="farm-label">Итого в монетах</td>
+            <td data-farm-out="coins-total-hour"></td>
+            <td data-farm-out="coins-total-day"></td>
+            <td data-farm-out="coins-total-week"></td>
+            <td data-farm-out="coins-total-month"></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+
+      <div class="giran-block">
+        <div class="giran-head">
+          <span class="giran-title">Печати Гирана</span>
+          <span class="giran-rate">125 шт. = 4&nbsp;000 L</span>
+        </div>
+        <table class="farm-table giran-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Час</th>
+              <th>Сутки</th>
+              <th>Неделя</th>
+              <th>Месяц</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="farm-label">Основа</td>
+              <td data-giran-out="main-hour"></td>
+              <td data-giran-out="main-day"></td>
+              <td data-giran-out="main-week"></td>
+              <td data-giran-out="main-month"></td>
+            </tr>
+            <tr>
+              <td class="farm-label">Твин</td>
+              <td data-giran-out="twin-hour"></td>
+              <td data-giran-out="twin-day"></td>
+              <td data-giran-out="twin-week"></td>
+              <td data-giran-out="twin-month"></td>
+            </tr>
+            <tr>
+              <td class="farm-label">Лоу твин</td>
+              <td data-giran-out="lowTwin-hour"></td>
+              <td data-giran-out="lowTwin-day"></td>
+              <td data-giran-out="lowTwin-week"></td>
+              <td data-giran-out="lowTwin-month"></td>
+            </tr>
+            <tr class="farm-total-row">
+              <td class="farm-label">Итого</td>
+              <td data-giran-out="total-hour"></td>
+              <td data-giran-out="total-day"></td>
+              <td data-giran-out="total-week"></td>
+              <td data-giran-out="total-month"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </header>
+
+  <main id="artifact-list" class="artifact-list"></main>
+
+  <script src="js/data.js"></script>
+  <script src="js/ludka-calc.js"></script>
+  <noscript class="gate">Для входа нужен JavaScript.</noscript>
+  <script type="module" src="js/site.js" data-entry="app"></script>
+</body>
+</html>
