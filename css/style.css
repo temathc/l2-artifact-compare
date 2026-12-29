@@ -315,6 +315,17 @@ header h1 {
   white-space: nowrap;
 }
 
+.farm-plan-cost-line .farm-plan-shots-type {
+  font-variant-numeric: tabular-nums;
+  color-scheme: dark;
+  background: #080810;
+  border: 1px solid #382828;
+  border-radius: 4px;
+  color: #d0a0a0;
+  padding: 3px 4px;
+  cursor: pointer;
+}
+
 .farm-plan-cost-unit {
   font-size: 9px;
   color: #606878;
@@ -650,6 +661,8 @@ header h1 {
   letter-spacing: 0;
 }
 
+.artifact-panel[data-id="authority-talisman"] .compare-head .cell,
+.artifact-panel[data-id="authority-talisman"] .cell-label,
 .equipment-panel .panel-title strong,
 .equipment-panel .cell-label {
   white-space: normal;

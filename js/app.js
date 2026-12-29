@@ -1160,7 +1160,7 @@ function formatFarmCostOut(n) {
   return Math.round(n).toLocaleString('ru-RU');
 }
 
-const FARM_PLAN_VERSION = '2';
+const FARM_PLAN_VERSION = '3';
 
 function renderFarmPlanHtml(farm) {
   const chars = AppState.PROFILE_IDS;
@@ -1182,10 +1182,22 @@ function renderFarmPlanHtml(farm) {
     }).join('');
     return `<tr><td class="farm-plan-label">${spot.label}</td>${cells}</tr>`;
   }).join('');
-  const costRow = (field, label, unitCost) => {
+  const costRow = (field, label) => {
     const cells = chars.map((id) => {
-      const cost = AppState.calcConsumableCost(farm.chars[id][field], unitCost);
-      return `<td colspan="2" class="farm-plan-td farm-plan-td--${id} farm-plan-td-cost-wide"><div class="farm-plan-cost-line">${farmPlanInput(id, field, farm.chars[id][field], 'farm-plan-cost')}<span class="farm-plan-cost-unit">шт/ч</span><span class="farm-plan-cost-out" data-farm-cost-out="${id}:${field}">${formatFarmCostOut(cost)}</span></div></td>`;
+      const char = farm.chars[id];
+      const cost = AppState.calcFarmConsumableCost(char, field);
+      const shotsType = field === 'shots' ? `
+        <select class="farm-plan-shots-type" data-farm-char="${id}" data-farm-field="shotsType" aria-label="Тип сосок (${labels[id]})">
+          <option value="physical">Физ ${AppState.FARM_SHOTS_UNIT_COSTS.physical}</option>
+          <option value="magic">Маг ${AppState.FARM_SHOTS_UNIT_COSTS.magic}</option>
+        </select>` : '';
+      return `<td colspan="2" class="farm-plan-td farm-plan-td--${id} farm-plan-td-cost-wide">
+        <div class="farm-plan-cost-line">
+          ${shotsType}
+          ${farmPlanInput(id, field, char[field], 'farm-plan-cost')}<span class="farm-plan-cost-unit">шт/ч</span>
+          <span class="farm-plan-cost-out" data-farm-cost-out="${id}:${field}">${formatFarmCostOut(cost)}</span>
+        </div>
+      </td>`;
     }).join('');
     return `<tr class="farm-plan-cost-row"><td class="farm-plan-label">${label}</td>${cells}</tr>`;
   };
@@ -1203,8 +1215,8 @@ function renderFarmPlanHtml(farm) {
       </thead>
       <tbody>
         ${spotRows}
-        ${costRow('shots', 'Соски', AppState.FARM_SHOTS_UNIT_COST)}
-        ${costRow('ore', 'Руда', AppState.FARM_ORE_UNIT_COST)}
+        ${costRow('shots', 'Соски')}
+        ${costRow('ore', 'Руда')}
       </tbody>
     </table>
   `;
@@ -1212,15 +1224,13 @@ function renderFarmPlanHtml(farm) {
 
 function updateFarmPlanComputed(state) {
   AppState.PROFILE_IDS.forEach((id) => {
-    const fieldHours = AppState.calcFieldHours(state.farm.chars[id]);
+    const char = state.farm.chars[id];
+    const fieldHours = AppState.calcFieldHours(char);
     const hoursEl = document.querySelector(`[data-farm-field-hours="${id}"]`);
     if (hoursEl) hoursEl.textContent = fieldHours > 0 ? String(fieldHours) : '—';
 
-    [
-      ['shots', AppState.FARM_SHOTS_UNIT_COST],
-      ['ore', AppState.FARM_ORE_UNIT_COST],
-    ].forEach(([field, unitCost]) => {
-      const cost = AppState.calcConsumableCost(state.farm.chars[id][field], unitCost);
+    ['shots', 'ore'].forEach((field) => {
+      const cost = AppState.calcFarmConsumableCost(char, field);
       const out = document.querySelector(`[data-farm-cost-out="${id}:${field}"]`);
       if (out) out.textContent = formatFarmCostOut(cost);
     });
@@ -1249,7 +1259,7 @@ function bindFarmPanel(state) {
     }
   }
 
-  document.querySelectorAll('[data-farm-plan] input[data-farm-field]').forEach((input) => {
+  document.querySelectorAll('[data-farm-plan] [data-farm-field]').forEach((input) => {
     const charId = input.dataset.farmChar;
     const field = input.dataset.farmField;
     const ch = state.farm.chars[charId];
@@ -1261,7 +1271,7 @@ function bindFarmPanel(state) {
     }
     if (input.dataset.farmBound) return;
     input.dataset.farmBound = '1';
-    input.addEventListener('input', () => {
+    input.addEventListener(field === 'shotsType' ? 'change' : 'input', () => {
       const current = state.farm.chars[charId];
       if (field.startsWith('spot:')) {
         const [, spotId, kind] = field.split(':');
@@ -1272,7 +1282,6 @@ function bindFarmPanel(state) {
       saveState(state);
       updateFarmPlanComputed(state);
       updateFarmSum(state);
-      updateAllCostDays(state);
     });
   });
   updateFarmPlanComputed(state);

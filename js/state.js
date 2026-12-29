@@ -49,7 +49,7 @@ const FARM_PROFILE_EXTRA = { main: false, twin: true, lowTwin: true };
 
 const FARM_WEEK_HOURS = 168;
 const FARM_ORE_UNIT_COST = 816;
-const FARM_SHOTS_UNIT_COST = 50;
+const FARM_SHOTS_UNIT_COSTS = Object.freeze({ physical: 24, magic: 50 });
 const FARM_ADENA_PER_KK = 1_000_000;
 
 const FARM_SPOTS = [
@@ -72,7 +72,7 @@ function defaultFarmChar() {
   FARM_SPOTS.forEach((spot) => {
     spots[spot.id] = defaultFarmSpot();
   });
-  return { spots, shots: '', ore: '' };
+  return { spots, shots: '', shotsType: 'magic', ore: '' };
 }
 
 function normalizeFarmSpot(raw) {
@@ -87,6 +87,7 @@ function normalizeFarmChar(raw) {
     next.spots[spot.id] = normalizeFarmSpot(raw.spots?.[spot.id]);
   });
   next.shots = raw.shots ?? '';
+  if (raw.shotsType === 'physical') next.shotsType = 'physical';
   next.ore = raw.ore ?? '';
   return next;
 }
@@ -385,6 +386,13 @@ function calcConsumableCost(raw, unitCost) {
   return n > 0 ? n * unitCost : 0;
 }
 
+function calcFarmConsumableCost(char, field) {
+  const unitCost = field === 'shots'
+    ? FARM_SHOTS_UNIT_COSTS[char.shotsType] ?? FARM_SHOTS_UNIT_COSTS.magic
+    : FARM_ORE_UNIT_COST;
+  return calcConsumableCost(char[field], unitCost);
+}
+
 function calcCharWeekAden(char) {
   let weekAden = 0;
   FARM_SPOTS.forEach((spot) => {
@@ -396,8 +404,7 @@ function calcCharWeekAden(char) {
 }
 
 function calcCharConsumablesHourKk(char) {
-  const adena = calcConsumableCost(char.shots, FARM_SHOTS_UNIT_COST)
-    + calcConsumableCost(char.ore, FARM_ORE_UNIT_COST);
+  const adena = calcFarmConsumableCost(char, 'shots') + calcFarmConsumableCost(char, 'ore');
   return adena / FARM_ADENA_PER_KK;
 }
 
@@ -494,10 +501,11 @@ window.AppState = {
   FARM_SPOTS,
   FARM_WEEK_HOURS,
   FARM_ORE_UNIT_COST,
-  FARM_SHOTS_UNIT_COST,
+  FARM_SHOTS_UNIT_COSTS,
   normalizeFarm,
   calcFieldHours,
   calcConsumableCost,
+  calcFarmConsumableCost,
   calcCharFarmBreakdown,
   calcTotalFarmCoins,
   adenaKkToCoins,

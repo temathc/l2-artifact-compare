@@ -4,7 +4,7 @@ const DEFAULT_ANALYTICS_TIER_KEYS = new Set(
 
 // Веса без формулы остаются редактируемыми и в автоматическом режиме.
 const ANALYTICS_MANUAL_WEIGHT_STATS = new Set([
-  'combatPower', 'elementalAttack', 'critAtkPowerFlat', 'critRateCap',
+  'combatPower', 'elementalAttack', 'critAtkPowerFlat', 'critSkillAtkPowerFlat', 'critRateCap',
   'skillCooldown',
   'str', 'int',
   'pAtk', 'mAtk', 'pAtkPct', 'mAtkPct', 'pDef', 'mDef',
@@ -118,7 +118,8 @@ function normalizeAnalyticsStats(raw) {
   const saved = raw.stats ?? raw;
   const stats = { ...defaults };
   Object.keys(defaults).forEach((key) => {
-    const row = saved[key];
+    // В старых сохранениях Властитель использовал общий процентный показатель.
+    const row = saved[key] ?? (key === 'critSkillAtkPowerFlat' ? saved.critSkillAtkPower : null);
     if (!row || typeof row !== 'object') return;
     stats[key] = {
       enabled: row.enabled != null ? !!row.enabled : defaults[key].enabled,
