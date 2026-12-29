@@ -1112,7 +1112,7 @@ function formatFarmCostOut(n) {
   return Math.round(n).toLocaleString('ru-RU');
 }
 
-const FARM_PLAN_VERSION = '3';
+const FARM_PLAN_VERSION = '4';
 
 function renderFarmPlanHtml(farm) {
   const chars = AppState.PROFILE_IDS;
@@ -1153,6 +1153,9 @@ function renderFarmPlanHtml(farm) {
     }).join('');
     return `<tr class="farm-plan-cost-row"><td class="farm-plan-label">${label}</td>${cells}</tr>`;
   };
+  const hourlyTotals = chars.map((id) => `
+    <td colspan="2" data-farm-cost-total="${id}">${formatFarmCostOut(AppState.calcCharConsumablesHourAdena(farm.chars[id]))}</td>
+  `).join('');
   return `
     <table class="farm-plan-table">
       <colgroup>
@@ -1170,6 +1173,9 @@ function renderFarmPlanHtml(farm) {
         ${costRow('shots', 'Соски')}
         ${costRow('ore', 'Руда')}
       </tbody>
+      <tfoot>
+        <tr><th scope="row" class="farm-plan-label">Итого за час</th>${hourlyTotals}</tr>
+      </tfoot>
     </table>
   `;
 }
@@ -1186,6 +1192,8 @@ function updateFarmPlanComputed(state) {
       const out = document.querySelector(`[data-farm-cost-out="${id}:${field}"]`);
       if (out) out.textContent = formatFarmCostOut(cost);
     });
+    const total = document.querySelector(`[data-farm-cost-total="${id}"]`);
+    if (total) total.textContent = formatFarmCostOut(AppState.calcCharConsumablesHourAdena(char));
   });
 }
 

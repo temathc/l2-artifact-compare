@@ -287,6 +287,15 @@ header h1 {
   border-top: 1px solid #252540;
 }
 
+.farm-plan-table tfoot th,
+.farm-plan-table tfoot td {
+  border-top: 1px solid #3a3a60;
+  padding-top: 6px !important;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #e8c86a;
+}
+
 .farm-plan-hours-computed {
   display: inline-block;
   box-sizing: border-box;

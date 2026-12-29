@@ -403,9 +403,8 @@ function calcCharWeekAden(char) {
   return weekAden;
 }
 
-function calcCharConsumablesHourKk(char) {
-  const adena = calcFarmConsumableCost(char, 'shots') + calcFarmConsumableCost(char, 'ore');
-  return adena / FARM_ADENA_PER_KK;
+function calcCharConsumablesHourAdena(char) {
+  return calcFarmConsumableCost(char, 'shots') + calcFarmConsumableCost(char, 'ore');
 }
 
 function calcCharFarmBreakdown(farm, charId) {
@@ -413,7 +412,7 @@ function calcCharFarmBreakdown(farm, charId) {
   if (!ch) return { hour: 0, day: 0, week: 0, month: 0 };
   const grossWeek = calcCharWeekAden(ch);
   const grossHour = grossWeek / FARM_WEEK_HOURS;
-  const spendHour = calcCharConsumablesHourKk(ch);
+  const spendHour = calcCharConsumablesHourAdena(ch) / FARM_ADENA_PER_KK;
   const hour = Math.max(0, grossHour - spendHour);
   const day = hour * 24;
   const week = hour * FARM_WEEK_HOURS;
@@ -506,6 +505,7 @@ window.AppState = {
   calcFieldHours,
   calcConsumableCost,
   calcFarmConsumableCost,
+  calcCharConsumablesHourAdena,
   calcCharFarmBreakdown,
   calcTotalFarmCoins,
   adenaKkToCoins,
