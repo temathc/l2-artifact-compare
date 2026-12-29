@@ -1,20 +1,6 @@
 const AC = () => window.AnalyticsConfig;
 const saveState = (state) => AppState.saveState(state);
 
-const PERCENT_STAT_KEYS = new Set([
-  'normalCritAtkPower', 'infectionChance', 'infectionResist', 'imprisonmentChance',
-  'skillPower', 'pSkillPower', 'mSkillPower', 'soulshotDamage', 'pveDamageBonus', 'pvpDamageBonus',
-  'weaponDamageBonus', 'expSpBonus', 'pvpDamageReceived', 'debuffResist', 'critDamageReduction',
-  'damageDealt', 'pDefPct', 'mDefPct', 'pAtkPct', 'mAtkPct', 'damageReceived', 'critDamageReceived',
-  'critSkillPower', 'procChance', 'paralysisResist', 'imprisonmentResist', 'sleepResist', 'holdResist',
-  'shockResist', 'silenceResist', 'fearResist', 'pullResist', 'knockbackResist', 'suppressionResist',
-  'pveDamageReceived', 'maxHpPct', 'maxMpPct', 'bowResist', 'weaponResist', 'critDamageChance',
-  'fixedDamageReceived', 'disarmResist', 'skillCooldown', 'mpCost', 'critAtkPower', 'critSkillAtkPower',
-  'mSkillCritAtkPower', 'pSkillCritAtkPower', 'healingReceived', 'critRate', 'mCritRate',
-  'atkSpdPct', 'castSpdPct', 'sayhaExpBonus', 'sayhaConsumption', 'lampExpBonus', 'fortifiedBodyPct',
-  'damageReflect', 'hpRecoveryBonus', 'mpRecoveryRate', 'vampiricChance', 'vampiricHeal',
-]);
-
 const RESALE_COST_ARTIFACT_IDS = new Set([
   'talisman-bracelet',
   'agathion-bracelet',
@@ -155,6 +141,10 @@ function artifactVariantLabel(variant) {
     incredible: 'невер.',
     physical: 'физ.',
     magic: 'маг.',
+    power: 'сила маг. крита',
+    chance: 'шанс маг. крита',
+    granKain: 'Гран Каин',
+    valakas: 'Валакас',
   };
   return labels[variant] ?? variant;
 }
@@ -173,8 +163,6 @@ function formatVariantSuffix(fromVariant, toVariant) {
   if (fromVariant === toVariant) return ` (${artifactVariantLabel(fromVariant)})`;
   return ` (${artifactVariantLabel(fromVariant)}→${artifactVariantLabel(toVariant)})`;
 }
-
-const REDUCTION_STATS = new Set(['skillCooldown', 'mpCost', 'damageReceived']);
 
 function statEffectiveDelta(key, fromVal, toVal) {
   if (REDUCTION_STATS.has(key)) return fromVal - toVal;
@@ -200,11 +188,9 @@ function computeWeightedDeltas(artifact, from, to, fromVariant, toVariant, statC
   const metaByKey = new Map();
 
   const allKeys = new Set([...Object.keys(fromStats), ...Object.keys(toStats)]);
-  if (artifact.baseMDef) allKeys.add('mDef');
   for (const key of allKeys) {
-    const base = key === 'mDef' ? artifact.baseMDef : null;
-    const fromVal = (fromStats[key] ?? 0) + (base?.[from] ?? 0);
-    const toVal = (toStats[key] ?? 0) + (base?.[to] ?? 0);
+    const fromVal = fromStats[key] ?? 0;
+    const toVal = toStats[key] ?? 0;
     const rawDelta = statEffectiveDelta(key, fromVal, toVal);
     if (Math.abs(rawDelta) < 1e-9) continue;
     deltaByKey.set(key, rawDelta);
@@ -279,11 +265,15 @@ function collectUpgradeEntries(id, aState, state) {
       const cost = Math.max(baseCost - resaleCost, 0);
       if (!cost) continue;
       const parsed = parseCostKey(costKey);
+      if (artifact.sharedLevelCosts) {
+        const property = selectedProperty(artifact, aState, state.analytics.character);
+        parsed.fromVariant = parsed.toVariant = property;
+      }
       push({ ...parsed, cost, costKey, auto: false });
     }
 
     if (to > from) {
-      if (isPointsUpgrade(artifact)) {
+      if (hasPointCosts(artifact, from, to)) {
         const points = calcPointsNeeded(artifact, from, to);
         const tries = calcExpectedTries(points, artifact);
         const cost = calcClickPackCost(tries, artifact);
@@ -307,7 +297,7 @@ function formatStatDelta(key, delta) {
   if (REDUCTION_STATS.has(key)) delta = -delta;
   const label = STAT_LABELS[key] ?? key;
   const sign = delta > 0 ? '+' : '';
-  const rounded = Math.round(delta * 10) / 10;
+  const rounded = Math.round(delta * 100) / 100;
   const value = PERCENT_STAT_KEYS.has(key) ? `${sign}${rounded}%` : `${sign}${rounded}`;
   return `${label}: ${value}`;
 }
@@ -494,7 +484,7 @@ function renderPrioritiesHtml(state) {
     : '';
 
   const note = auto
-    ? 'Для мощности умений, критов в процентах и PvE вес равен 1 + %/100. Веса перезарядки, СИЛ, ИНТ, атаки, защиты и группы «Благословение оружия» задаются вручную.'
+    ? 'Для мощности умений, критов в процентах и PvE вес равен 1 + %/100. Веса критов в единицах, перезарядки, СИЛ, ИНТ, атаки, защиты, стихий и боевой мощи задаются вручную.'
     : 'Множитель для расчёта балла — вводишь руками. Включение статов — галочками ниже.';
 
   return `

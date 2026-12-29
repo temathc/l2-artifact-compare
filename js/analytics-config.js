@@ -5,7 +5,7 @@ const DEFAULT_ANALYTICS_TIER_KEYS = new Set(
 // Веса без формулы остаются редактируемыми и в автоматическом режиме.
 const ANALYTICS_MANUAL_WEIGHT_STATS = new Set([
   'combatPower', 'elementalAttack', 'critAtkPowerFlat', 'critSkillAtkPowerFlat', 'critRateCap',
-  'skillCooldown',
+  'skillCooldown', 'normalCritRateFlat', 'critRateFlat', 'pSkillCritRateFlat', 'mCritRateFlat',
   'str', 'int',
   'pAtk', 'mAtk', 'pAtkPct', 'mAtkPct', 'pDef', 'mDef',
 ]);
@@ -24,14 +24,14 @@ const ANALYTICS_BUILD_PHYSICAL_STATS = new Set([
   'pSkillPower', 'pSkillCritAtkPower',
   'pAtk', 'pAtkPct', 'pDefPct', 'pAccuracy',
   'atkSpd', 'atkSpdPct',
-  'pCritDamageReceived',
+  'normalCritAtkPower', 'normalCritRateFlat', 'pSkillCritRateFlat',
 ]);
 
 const ANALYTICS_BUILD_MAGIC_STATS = new Set([
   'mSkillPower', 'mSkillCritAtkPower',
   'mAtk', 'mAtkPct', 'mDef', 'mDefPct', 'mAccuracy',
   'int', 'castSpd', 'castSpdPct',
-  'mCritRate', 'mCritDamageReceived',
+  'mCritRate', 'mCritRateFlat',
 ]);
 
 const ANALYTICS_BUILD_RESOLVE_GROUPS = [
@@ -41,9 +41,14 @@ const ANALYTICS_BUILD_RESOLVE_GROUPS = [
     magic: ['mSkillPower', 'skillPower'],
   },
   {
-    keys: ['critAtkPower', 'normalCritAtkPower', 'critSkillAtkPower', 'critSkillPower', 'pSkillCritAtkPower', 'mSkillCritAtkPower'],
-    physical: ['pSkillCritAtkPower', 'critSkillAtkPower', 'critAtkPower', 'critSkillPower', 'normalCritAtkPower'],
-    magic: ['mSkillCritAtkPower', 'critSkillAtkPower', 'critAtkPower', 'critSkillPower'],
+    keys: ['critAtkPower', 'normalCritAtkPower', 'critSkillAtkPower', 'pSkillCritAtkPower', 'mSkillCritAtkPower'],
+    physical: ['pSkillCritAtkPower', 'critSkillAtkPower', 'critAtkPower', 'normalCritAtkPower'],
+    magic: ['mSkillCritAtkPower', 'critSkillAtkPower', 'critAtkPower'],
+  },
+  {
+    keys: ['normalCritRateFlat', 'pSkillCritRateFlat', 'mCritRateFlat'],
+    physical: ['pSkillCritRateFlat', 'normalCritRateFlat'],
+    magic: ['mCritRateFlat'],
   },
   {
     keys: ['critRate', 'mCritRate'],
@@ -112,14 +117,26 @@ function formatAnalyticsWeight(n) {
   return Number.isInteger(w) ? String(w) : w.toLocaleString('ru-RU', { maximumFractionDigits: 1 });
 }
 
+// Переносим настройки сравнения, но не процентные значения самого персонажа.
+const LEGACY_STAT_KEYS = {
+  critSkillAtkPowerFlat: 'critSkillAtkPower',
+  normalCritRateFlat: 'critRate',
+  pSkillCritRateFlat: 'critRate',
+  critRateFlat: 'critRate',
+  mCritRateFlat: 'mCritRate',
+  hpRecoveryBonusPct: 'hpRecoveryBonus',
+  normalCritDamageReceived: 'pCritDamageReceived',
+  aoeSkillDamageReceivedPct: 'aoeSkillDamageReceived',
+  damageReductionFlat: 'fixedDamageReceived',
+};
+
 function normalizeAnalyticsStats(raw) {
   const defaults = analyticsDefaultStats();
   if (!raw || typeof raw !== 'object') return defaults;
   const saved = raw.stats ?? raw;
   const stats = { ...defaults };
   Object.keys(defaults).forEach((key) => {
-    // В старых сохранениях Властитель использовал общий процентный показатель.
-    const row = saved[key] ?? (key === 'critSkillAtkPowerFlat' ? saved.critSkillAtkPower : null);
+    const row = saved[key] ?? saved[LEGACY_STAT_KEYS[key]];
     if (!row || typeof row !== 'object') return;
     stats[key] = {
       enabled: row.enabled != null ? !!row.enabled : defaults[key].enabled,
@@ -136,13 +153,16 @@ function normalizeAnalyticsCharacter(raw) {
   const manualWeights = { ...(defaults.manualWeights ?? {}) };
   if (raw.values && typeof raw.values === 'object') {
     Object.entries(raw.values).forEach(([key, val]) => {
-      if (val != null && val !== '') values[key] = String(val);
+      if (Object.hasOwn(STAT_LABELS, key) && val != null && val !== '') values[key] = String(val);
     });
   }
   if (raw.manualWeights && typeof raw.manualWeights === 'object') {
     Object.entries(raw.manualWeights).forEach(([key, val]) => {
-      if (val != null && val !== '') manualWeights[key] = String(val);
+      if (Object.hasOwn(STAT_LABELS, key) && val != null && val !== '') manualWeights[key] = String(val);
     });
+  }
+  for (const [key, previous] of Object.entries(LEGACY_STAT_KEYS)) {
+    if (manualWeights[previous] != null) manualWeights[key] ??= manualWeights[previous];
   }
   let weightMode = defaults.weightMode;
   if (raw.weightMode === 'auto' || raw.weightMode === 'manual') {
@@ -209,8 +229,8 @@ function resolveStatsForBuild(deltaByKey, buildType) {
     });
     if (!active.length) return;
     const priorities = build === 'magic' ? group.magic : group.physical;
-    let picked = priorities.find((k) => active.includes(k));
-    if (!picked) picked = active[0];
+    const picked = priorities.find((k) => active.includes(k));
+    if (!picked) return;
     resolved.set(picked, deltaByKey.get(picked));
     active.forEach((k) => { if (k !== picked) skipped.add(k); });
   });

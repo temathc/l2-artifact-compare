@@ -36,7 +36,6 @@ const SPEED_TALISMAN_ENCHANT_RATES = [0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2,
 const BELT_CROWN_PHANTOM_ENCHANT_RATES = [0.6, 0.5, 0.4, 0.35, 0.3, 0.28, 0.26, 0.24, 0.22, 0.2];
 const CLOAK_ENCHANT_RATES = [0.85, 0.8, 0.75, 0.6, 0.5, 0.4, 0.3, 0.2, 0.15, 0.07];
 const PENDANT_COMBINE_RATES = [0.2, 0.18, 0.12, 0.09];
-const JEWEL_COMBINE_RATES = [0.65, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15];
 
 const JEWEL_IDS = [
   'opal-jewel', 'amber-jewel', 'emerald-jewel',
@@ -58,7 +57,7 @@ const BOX_ENCHANT_CONFIG = {
 };
 
 JEWEL_IDS.forEach((id) => {
-  BOX_ENCHANT_CONFIG[id] = { type: 'combine', rates: JEWEL_COMBINE_RATES, maxLevel: 8 };
+  BOX_ENCHANT_CONFIG[id] = jewelCombineConfig(id);
 });
 
 function findArtifact(id) {

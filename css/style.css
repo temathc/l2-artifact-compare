@@ -661,15 +661,13 @@ header h1 {
   letter-spacing: 0;
 }
 
-.artifact-panel[data-id="authority-talisman"] .compare-head .cell,
-.artifact-panel[data-id="authority-talisman"] .cell-label,
-.equipment-panel .panel-title strong,
-.equipment-panel .cell-label {
+.artifact-panel .compare-head .cell,
+.artifact-panel .cell-label,
+.equipment-panel .panel-title strong {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.equipment-panel .cost-row { flex-wrap: wrap; }
 .equipment-note {
   margin: 6px 0 0;
   color: #a7aecb;
@@ -716,6 +714,7 @@ header h1 {
 
 .cost-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -741,6 +740,7 @@ header h1 {
 
 .points-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-left: auto;
@@ -920,23 +920,12 @@ input[type='text'] {
   }
 
   .compare-row {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .compare-head .cell-label,
-  .compare-row .cell-label {
-    grid-column: 1 / -1;
-    border-bottom: 1px solid #1e1e38;
-  }
-
-  .equipment-panel .compare-row {
     grid-template-columns: minmax(0, 1fr) repeat(3, minmax(54px, 0.55fr));
+    align-items: center;
   }
-  .equipment-panel .compare-row .cell-label {
-    grid-column: auto;
-    border-bottom: none;
-  }
-  .equipment-panel .compare-head .cell { padding-inline: 2px; }
+
+  .compare-head .cell { padding-inline: 2px; }
+  .compare-row .cell { padding-inline: 3px; }
 }
 
 @media (min-width: 1400px) {

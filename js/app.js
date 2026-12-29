@@ -251,7 +251,11 @@ function getArtifactState(state, id) {
 
   const a = state.artifacts[id];
   if (a.targetLevel == null) a.targetLevel = Math.min(a.level + 1, max);
+  if (!a.costs) a.costs = {};
   if (!a.resaleCosts) a.resaleCosts = {};
+  if (artifact.sharedLevelCosts) {
+    a.variant = selectedProperty(artifact, a, state.analytics?.character);
+  }
   if (hasVariants(artifact)) {
     if (!a.variant) a.variant = 'normal';
     if (!a.targetVariant) a.targetVariant = 'normal';
@@ -264,11 +268,10 @@ function isExpanded(state, id) {
   return !!state.expanded[id];
 }
 
-function costKey(from, to, fromVariant, toVariant) {
-  if (fromVariant != null || toVariant != null) {
-    return `${fromVariant ?? 'normal'}:${from}-${toVariant ?? 'normal'}:${to}`;
-  }
-  return `${from}-${to}`;
+function costKey(artifact, { level, targetLevel, variant, targetVariant }) {
+  // У выбора свойства остаются прежние цены за уровень, включая перепродажу.
+  if (!hasVariants(artifact) || artifact.sharedLevelCosts) return `${level}-${targetLevel}`;
+  return `${variant}:${level}-${targetVariant}:${targetLevel}`;
 }
 
 function formatLevelLabel(artifact, level, variant) {
@@ -291,35 +294,10 @@ function colHeadLabel(artifact, level, variant) {
   const lv = formatLevelLabel(artifact, level, variant);
   if (artifact.id === 'weapon-blessing') return lv;
   if (isPointsUpgrade(artifact)) return `${lv} ур.`;
+  if (artifact.linkedVariants) return lv;
   if (!hasVariants(artifact)) return `Ур.${lv}`;
   return `${lv} · ${variantLabel(artifact, variant)}`;
 }
-
-const PERCENT_KEYS = [
-  'normalCritAtkPower', 'imprisonmentChance',
-  'pveDamageBonus', 'pvpDamageBonus', 'weaponDamageBonus', 'expSpBonus', 'pvpDamageReceived', 'debuffResist', 'critDamageReduction', 'damageDealt',
-  'pDefPct', 'mDefPct', 'pAtkPct', 'mAtkPct', 'damageReceived', 'critDamageReceived', 'critSkillPower', 'procChance',
-  'paralysisResist', 'imprisonmentResist', 'sleepResist', 'holdResist', 'shockResist', 'silenceResist', 'fearResist', 'pullResist', 'knockbackResist', 'suppressionResist', 'pveDamageReceived',
-  'maxHpPct', 'maxMpPct', 'bowResist', 'weaponResist',
-  'critDamageChance', 'fixedDamageReceived', 'disarmResist', 'skillPower', 'pSkillPower', 'mSkillPower', 'skillCooldown', 'mpCost',
-  'critAtkPower', 'critSkillAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower',
-  'healingReceived', 'critRate', 'mCritRate', 'holdChance', 'sleepChance', 'paralysisChance',
-  'shockChance', 'silenceChance', 'fearChance', 'infectionChance', 'infectionResist',
-  'atkSpdPct', 'castSpdPct', 'pCritDamageReceived', 'mCritDamageReceived',
-  'sayhaExpBonus', 'sayhaConsumption', 'lampExpBonus',
-  'fortifiedBodyPct', 'damageReflect', 'hpRecoveryBonus', 'mpRecoveryRate',
-  'vampiricChance', 'vampiricHeal', 'healProcChance', 'healProcPercent',
-  'mpLeechChance', 'mpLeechPercent', 'soulshotDamage',
-];
-
-const NEGATIVE_GOOD_KEYS = [
-  'pvpDamageReceived', 'critDamageReduction', 'damageReceived', 'critDamageReceived',
-  'pveDamageReceived', 'critDamageChance', 'fixedDamageReceived', 'skillCooldown', 'mpCost',
-  'aoeSkillDamageReceived', 'pCritDamageReceived', 'mCritDamageReceived',
-  'sayhaConsumption', 'critDamageReductionFlat',
-];
-
-const SEC_KEYS = ['procDuration', 'procCooldown'];
 
 function roundStat(n) {
   return Math.round(n * 10) / 10;
@@ -339,15 +317,14 @@ function formatPercentDisplay(n) {
 }
 
 function isPositiveDelta(key, delta) {
-  if (NEGATIVE_GOOD_KEYS.includes(key)) return delta < 0;
+  if (REDUCTION_STATS.has(key)) return delta < 0;
   return delta > 0;
 }
 
 function formatStatValue(key, value) {
   if (value == null) return '—';
   if (key === 'critRateCap') return value ? 'Повышен' : '—';
-  if (SEC_KEYS.includes(key)) return `${value} сек.`;
-  if (PERCENT_KEYS.includes(key)) {
+  if (PERCENT_STAT_KEYS.has(key)) {
     return formatPercentDisplay(value);
   }
   return value >= 0 ? `+${value}` : String(value);
@@ -363,12 +340,7 @@ function formatDelta(key, from, to) {
   if (raw === 0) return { text: '0', positive: false };
   if (key === 'critRateCap') return { text: raw > 0 ? 'Выше' : 'Ниже', positive: raw > 0 };
 
-  if (SEC_KEYS.includes(key)) {
-    const sign = raw > 0 ? '+' : '';
-    return { text: `${sign}${raw} сек.`, positive: raw > 0 };
-  }
-
-  if (PERCENT_KEYS.includes(key)) {
+  if (PERCENT_STAT_KEYS.has(key)) {
     return { text: formatPercentDisplay(raw), positive: isPositiveDelta(key, raw) };
   }
 
@@ -387,8 +359,10 @@ const HIGHLIGHT_STAT_KEYS = new Set(ANALYTICS_STAT_TIERS.flatMap((t) => t.keys))
 function hasKeyStatGrowth(artifact, aState) {
   const variant = aState.variant ?? 'normal';
   const targetVariant = aState.targetVariant ?? 'normal';
-  const currentStats = getLevels(artifact, variant)[aState.level] ?? {};
-  const targetStats = getLevels(artifact, targetVariant)[aState.targetLevel] ?? {};
+  const [currentStats, targetStats] = comparableStats(
+    getLevels(artifact, variant)[aState.level] ?? {},
+    getLevels(artifact, targetVariant)[aState.targetLevel] ?? {},
+  );
   const statKeys = getAllStatKeys(artifact, currentStats, targetStats, variant, targetVariant);
 
   return statKeys.some((key) => {
@@ -574,7 +548,7 @@ function updateAllLudkaCosts(state) {
 }
 
 function buildCompareHtml(artifact, aState, state) {
-  if (isPointsUpgrade(artifact)) return buildPointsCompareHtml(artifact, aState, state);
+  if (hasPointCosts(artifact, aState.level, aState.targetLevel)) return buildPointsCompareHtml(artifact, aState, state);
   const level = aState.level;
   const targetLevel = aState.targetLevel;
   const variant = aState.variant ?? 'normal';
@@ -586,7 +560,7 @@ function buildCompareHtml(artifact, aState, state) {
     getLevels(artifact, targetVariant)[targetLevel] ?? {},
   );
   const statKeys = getAllStatKeys(artifact, currentStats, targetStats, variant, targetVariant);
-  const ck = costKey(level, targetLevel, hasVariants(artifact) ? variant : null, hasVariants(artifact) ? targetVariant : null);
+  const ck = costKey(artifact, aState);
   const cost = aState.costs[ck] || '';
   const resaleCost = aState.resaleCosts?.[ck] || '';
   const netCost = Math.max(parseFarmValue(cost) - parseFarmValue(resaleCost), 0);
@@ -605,16 +579,15 @@ function buildCompareHtml(artifact, aState, state) {
       </div>
     `;
   }
-  const statRows = statKeys.map(key => statRow(key, STAT_LABELS[key], currentStats[key], targetStats[key])).join('');
-  const baseRow = artifact.baseMDef
-    ? statRow('mDef', 'Маг. Защ. (заточка)', artifact.baseMDef[level], artifact.baseMDef[targetLevel])
-    : '';
+  const statRows = statKeys.length
+    ? statKeys.map(key => statRow(key, STAT_LABELS[key], currentStats[key], targetStats[key])).join('')
+    : '<p class="equipment-note">На этих уровнях нет постоянных бонусов.</p>';
 
   const id = artifact.id;
   const variantCtrls = hasVariants(artifact)
     ? `<label class="ctrl">Тип <select data-field="variant">${variantOptions(artifact, variant)}</select></label>`
     : '';
-  const targetVariantCtrls = hasVariants(artifact)
+  const targetVariantCtrls = hasVariants(artifact) && !artifact.linkedVariants
     ? `<label class="ctrl">Тип <select data-field="targetVariant">${variantOptions(artifact, targetVariant)}</select></label>`
     : '';
 
@@ -674,7 +647,6 @@ function buildCompareHtml(artifact, aState, state) {
           <div class="cell cell-next-head">${colHeadLabel(artifact, targetLevel, targetVariant)}</div>
           <div class="cell cell-delta-head">Прирост</div>
         </div>
-        ${baseRow}
         ${statRows}
       </div>
       ${artifact.note ? `<p class="equipment-note">${artifact.note}</p>` : ''}
@@ -687,22 +659,12 @@ function isSpecialVariant(variant) {
 }
 
 function getArtifactCostRaw(artifact, aState) {
-  const ck = costKey(
-    aState.level,
-    aState.targetLevel,
-    hasVariants(artifact) ? aState.variant : null,
-    hasVariants(artifact) ? aState.targetVariant : null,
-  );
+  const ck = costKey(artifact, aState);
   return aState.costs[ck] || '';
 }
 
 function getArtifactResaleCostRaw(artifact, aState) {
-  const ck = costKey(
-    aState.level,
-    aState.targetLevel,
-    hasVariants(artifact) ? aState.variant : null,
-    hasVariants(artifact) ? aState.targetVariant : null,
-  );
+  const ck = costKey(artifact, aState);
   return aState.resaleCosts?.[ck] || '';
 }
 
@@ -716,7 +678,7 @@ function tilePointsHtml(artifact, aState, state) {
 }
 
 function tileMetaHtml(artifact, aState, state) {
-  if (isPointsUpgrade(artifact)) return tilePointsHtml(artifact, aState, state);
+  if (hasPointCosts(artifact, aState.level, aState.targetLevel)) return tilePointsHtml(artifact, aState, state);
   return tileCostHtml(artifact, aState, state);
 }
 
@@ -747,8 +709,8 @@ function tileUpgradeHtml(artifact, aState) {
   const targetVariant = aState.targetVariant ?? 'normal';
   const from = formatLevelLabel(artifact, aState.level, variant);
   const to = formatLevelLabel(artifact, aState.targetLevel, targetVariant);
-  const fromStar = isSpecialVariant(variant) ? ' <span class="panel-star">★</span>' : '';
-  const toStar = isSpecialVariant(targetVariant) ? ' <span class="panel-star">★</span>' : '';
+  const fromStar = !artifact.linkedVariants && isSpecialVariant(variant) ? ' <span class="panel-star">★</span>' : '';
+  const toStar = !artifact.linkedVariants && isSpecialVariant(targetVariant) ? ' <span class="panel-star">★</span>' : '';
   return `${from}${fromStar}→${to}${toStar}`;
 }
 
@@ -915,14 +877,9 @@ function bindEvents(state) {
     });
 
     const costInput = body.querySelector('input[data-field="cost"]');
-    if (costInput && artifact && !isPointsUpgrade(artifact) && !isRateLevelCost(artifact)) {
+    if (costInput && artifact && !hasPointCosts(artifact, aState.level, aState.targetLevel) && !isRateLevelCost(artifact)) {
       costInput.addEventListener('input', () => {
-        const ck = costKey(
-          aState.level,
-          aState.targetLevel,
-          hasVariants(artifact) ? aState.variant : null,
-          hasVariants(artifact) ? aState.targetVariant : null,
-        );
+        const ck = costKey(artifact, aState);
         aState.costs[ck] = costInput.value;
         saveState(state);
         if (supportsResaleCost(artifact.id)) {
@@ -946,12 +903,7 @@ function bindEvents(state) {
     const resaleInput = body.querySelector('input[data-field="resaleCost"]');
     if (resaleInput && artifact && supportsResaleCost(artifact.id)) {
       resaleInput.addEventListener('input', () => {
-        const ck = costKey(
-          aState.level,
-          aState.targetLevel,
-          hasVariants(artifact) ? aState.variant : null,
-          hasVariants(artifact) ? aState.targetVariant : null,
-        );
+        const ck = costKey(artifact, aState);
         if (!aState.resaleCosts) aState.resaleCosts = {};
         aState.resaleCosts[ck] = resaleInput.value;
         saveState(state);
@@ -1070,7 +1022,7 @@ function updateAllCostDays(state) {
       }
     }
 
-    if (!artifact || !isPointsUpgrade(artifact)) return;
+    if (!hasPointCosts(artifact, aState.level, aState.targetLevel)) return;
     const tries = calcExpectedTries(
       calcPointsNeeded(artifact, aState.level, aState.targetLevel),
       artifact,

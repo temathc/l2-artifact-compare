@@ -26,7 +26,6 @@ const LUDKA_SPEED_TALISMAN_ENCHANT_RATES = [0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25
 const LUDKA_BELT_CROWN_PHANTOM_ENCHANT_RATES = [0.6, 0.5, 0.4, 0.35, 0.3, 0.28, 0.26, 0.24, 0.22, 0.2];
 const LUDKA_CLOAK_ENCHANT_RATES = [0.85, 0.8, 0.75, 0.6, 0.5, 0.4, 0.3, 0.2, 0.15, 0.07];
 const LUDKA_PENDANT_COMBINE_RATES = [0.2, 0.18, 0.12, 0.09];
-const LUDKA_JEWEL_COMBINE_RATES = [0.65, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15];
 
 const LUDKA_BOX_ENCHANT_CONFIG = {
   'hero-crown': { type: 'linear', rates: LUDKA_BELT_CROWN_PHANTOM_ENCHANT_RATES },
@@ -43,7 +42,7 @@ const LUDKA_BOX_ENCHANT_CONFIG = {
 };
 
 LUDKA_BOX_ITEM_IDS.filter((id) => id.includes('-jewel')).forEach((id) => {
-  LUDKA_BOX_ENCHANT_CONFIG[id] = { type: 'combine', rates: LUDKA_JEWEL_COMBINE_RATES, maxLevel: 8 };
+  LUDKA_BOX_ENCHANT_CONFIG[id] = jewelCombineConfig(id);
 });
 
 const LUDKA_BOX_BATCH = 80;
