@@ -747,6 +747,10 @@ header h1 {
   white-space: nowrap;
 }
 
+.points-body .compare-row {
+  grid-template-columns: minmax(72px, 1fr) repeat(3, minmax(58px, 0.55fr));
+}
+
 .points-row {
   display: flex;
   flex-wrap: wrap;

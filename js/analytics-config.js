@@ -15,7 +15,7 @@ const ANALYTICS_LINEAR_STATS = new Set(['soulshotDamage']);
 const ANALYTICS_CHARACTER_PRESETS = [
   'skillPower', 'pSkillPower', 'mSkillPower',
   'critRate', 'pSkillCritRate', 'mCritRate',
-  'damageDealt', 'pveDamageBonus',
+  'damageDealt', 'skillDamageBonus', 'pveDamageBonus',
   'critSkillAtkPower', 'critAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower',
   'soulshotDamage',
 ];

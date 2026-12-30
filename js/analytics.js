@@ -23,10 +23,6 @@ function findArtifact(id) {
   return ARTIFACTS.find((a) => a.id === id) || OTHER_UPGRADES.find((a) => a.id === id);
 }
 
-function isPointsUpgrade(artifact) {
-  return artifact?.kind === 'points';
-}
-
 function isRateLevelCost(artifact) {
   return !!artifact?.levelRateMultipliers;
 }
@@ -76,35 +72,6 @@ function supportsResaleCost(artifactId) {
 function getArtifactLevels(artifact, variant) {
   if (artifact?.variants) return artifact.variants[variant]?.levels ?? {};
   return artifact?.levels ?? {};
-}
-
-function getTotalPointsAtLevel(artifact, level) {
-  return artifact.totalPoints?.[level] ?? 0;
-}
-
-function calcPointsNeeded(artifact, fromLevel, toLevel) {
-  if (toLevel <= fromLevel) return 0;
-  return getTotalPointsAtLevel(artifact, toLevel) - getTotalPointsAtLevel(artifact, fromLevel);
-}
-
-function calcExpectedPointsPerTry(artifact) {
-  return (artifact.enhanceOdds ?? []).reduce((s, o) => s + o.points * o.chance, 0);
-}
-
-function calcExpectedTries(points, artifact) {
-  const avg = calcExpectedPointsPerTry(artifact);
-  if (!points || !avg) return null;
-  return Math.ceil(points / avg);
-}
-
-function calcClickPacksNeeded(tries, artifact) {
-  const packSize = artifact.clickPack?.size ?? 20;
-  if (!tries) return 0;
-  return Math.ceil(tries / packSize);
-}
-
-function calcClickPackCost(tries, artifact) {
-  return calcClickPacksNeeded(tries, artifact) * (artifact.clickPack?.cost ?? 800);
 }
 
 function calcRateLevelCost(artifact, fromLevel, toLevel, state) {
@@ -259,6 +226,13 @@ function collectUpgradeEntries(id, aState, state) {
   const toVariant = aState.targetVariant ?? 'normal';
   const hasUpgrade = to > from || fromVariant !== toVariant;
 
+  // Старые ручные цены не должны подменять расчёт текущего перехода по очкам.
+  if (isPointsUpgrade(artifact)) {
+    const { costL } = pointUpgradePlan(artifact, from, to);
+    if (costL > 0) push({ from, to, fromVariant, toVariant, cost: costL, costKey: null, auto: true });
+    return entries;
+  }
+
   const ludkaCost = getLudkaUpgradeCost(id, aState, state);
   if (hasUpgrade && ludkaCost > 0) {
     push({ from, to, fromVariant, toVariant, cost: ludkaCost, costKey: null, auto: true, ludka: true });
@@ -278,19 +252,10 @@ function collectUpgradeEntries(id, aState, state) {
       push({ ...parsed, cost, costKey, auto: false });
     }
 
-    if (to > from) {
-      if (hasPointCosts(artifact, from, to)) {
-        const points = calcPointsNeeded(artifact, from, to);
-        const tries = calcExpectedTries(points, artifact);
-        const cost = calcClickPackCost(tries, artifact);
-        if (cost > 0) {
-          push({ from, to, fromVariant: 'normal', toVariant: 'normal', cost, costKey: null, auto: true });
-        }
-      } else if (isRateLevelCost(artifact)) {
-        const cost = calcRateLevelCost(artifact, from, to, state);
-        if (cost > 0) {
-          push({ from, to, fromVariant: 'normal', toVariant: 'normal', cost, costKey: null, auto: true });
-        }
+    if (to > from && isRateLevelCost(artifact)) {
+      const cost = calcRateLevelCost(artifact, from, to, state);
+      if (cost > 0) {
+        push({ from, to, fromVariant: 'normal', toVariant: 'normal', cost, costKey: null, auto: true });
       }
     }
   }

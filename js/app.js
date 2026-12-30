@@ -97,45 +97,12 @@ function findItem(id) {
   return ARTIFACTS.find((a) => a.id === id) || OTHER_UPGRADES.find((a) => a.id === id);
 }
 
-function isPointsUpgrade(artifact) {
-  return artifact?.kind === 'points';
-}
-
 function getGroupedOtherUpgrades() {
   const byId = new Map(OTHER_UPGRADES.map((a) => [a.id, a]));
   return OTHER_UPGRADE_GROUPS.map((group) => ({
     title: group.title,
     artifacts: group.ids.map((id) => byId.get(id)).filter(Boolean),
   }));
-}
-
-function getTotalPointsAtLevel(artifact, level) {
-  return artifact.totalPoints?.[level] ?? 0;
-}
-
-function calcPointsNeeded(artifact, fromLevel, toLevel) {
-  if (toLevel <= fromLevel) return 0;
-  return getTotalPointsAtLevel(artifact, toLevel) - getTotalPointsAtLevel(artifact, fromLevel);
-}
-
-function calcExpectedPointsPerTry(artifact) {
-  return (artifact.enhanceOdds ?? []).reduce((s, o) => s + o.points * o.chance, 0);
-}
-
-function calcExpectedTries(points, artifact) {
-  const avg = calcExpectedPointsPerTry(artifact);
-  if (!points || !avg) return null;
-  return Math.ceil(points / avg);
-}
-
-function calcClickPacksNeeded(tries, artifact) {
-  const packSize = artifact.clickPack?.size ?? 20;
-  if (!tries) return 0;
-  return Math.ceil(tries / packSize);
-}
-
-function calcClickPackCost(tries, artifact) {
-  return calcClickPacksNeeded(tries, artifact) * (artifact.clickPack?.cost ?? 800);
 }
 
 function formatPoints(n) {
@@ -159,6 +126,9 @@ function calcRateLevelCost(artifact, fromLevel, toLevel, state) {
 }
 
 function getArtifactCostValue(artifact, aState, state) {
+  if (isPointsUpgrade(artifact)) {
+    return pointUpgradePlan(artifact, aState.level, aState.targetLevel).costL;
+  }
   if (isRateLevelCost(artifact)) {
     return calcRateLevelCost(artifact, aState.level, aState.targetLevel, state);
   }
@@ -408,11 +378,6 @@ function getAllStatKeys(artifact, levelStats, targetStats, variant, targetVarian
   return Object.keys(STAT_LABELS).filter((k) => keys.has(k));
 }
 
-function statRowLabel(artifact, key) {
-  if (artifact.statLabel && key === artifact.statKey) return artifact.statLabel;
-  return STAT_LABELS[key];
-}
-
 function formatEnhanceOddsLine(artifact) {
   return (artifact.enhanceOdds ?? [])
     .map((o) => `${o.label} ${(o.chance * 100).toFixed(0)}%`)
@@ -424,40 +389,21 @@ function buildPointsCompareHtml(artifact, aState, state) {
   const targetLevel = aState.targetLevel;
   const currentStats = getLevels(artifact)[level] ?? {};
   const targetStats = getLevels(artifact)[targetLevel] ?? {};
-  const statKeys = getAllStatKeys(artifact, currentStats, targetStats);
-  const points = calcPointsNeeded(artifact, level, targetLevel);
-  const tries = calcExpectedTries(points, artifact);
-  const avgPts = calcExpectedPointsPerTry(artifact);
-  const packs = calcClickPacksNeeded(tries, artifact);
-  const costL = calcClickPackCost(tries, artifact);
+  const key = artifact.statKey;
+  const { points, tries, avgPts, packs, costL } = pointUpgradePlan(artifact, level, targetLevel);
+  const savedCost = parseFarmValue(getArtifactCostRaw(artifact, aState));
   const dailyCoins = calcDailyCoinsTotal(state);
-  const packSize = artifact.clickPack?.size ?? 20;
+  const packSize = artifact.clickPack.size;
 
-  const statRows = statKeys
-    .map((key) => {
-      const delta = formatDelta(key, currentStats[key], targetStats[key]);
-      const deltaCell = !delta
-        ? '<div class="cell">—</div>'
-        : `<div class="cell ${deltaClass(delta)}">${delta.text}</div>`;
-      return `
-        <div class="compare-row">
-          <div class="cell cell-label">${statRowLabel(artifact, key)}</div>
-          <div class="cell">${formatStatValue(key, currentStats[key])}</div>
-          <div class="cell cell-next">${formatStatValue(key, targetStats[key])}</div>
-          ${deltaCell}
-        </div>
-      `;
-    })
-    .join('');
-
-  const pointsText = points ? formatPoints(points) : '—';
-  const triesText = tries ? `~${formatPoints(tries)}` : '—';
+  const delta = formatDelta(key, currentStats[key], targetStats[key]);
+  const pointsText = points ? `+${formatPoints(points)}` : '—';
+  const triesText = tries ? formatPoints(tries) : '—';
   const packsText = packs ? `${packs}×${packSize}` : '—';
   const costText = costL ? `${formatCoins(costL)} L` : '—';
   const daysText = formatCostDaysLabel(costL, dailyCoins);
 
   return `
-    <div class="panel-body" data-id="${artifact.id}">
+    <div class="panel-body points-body" data-id="${artifact.id}">
       <div class="detail-toolbar">
         <div class="ctrl-group">
           <span class="ctrl-group-label">Сейчас</span>
@@ -468,13 +414,13 @@ function buildPointsCompareHtml(artifact, aState, state) {
           <label class="ctrl">Ур. <select data-field="targetLevel">${levelOptions(artifact, targetLevel)}</select></label>
         </div>
         <div class="points-row">
-          <span class="points-stat">Очков: <strong>${pointsText}</strong></span>
-          <span class="points-stat">~Кликов: <strong>${triesText}</strong></span>
-          <span class="points-stat">Паков: <strong>${packsText}</strong></span>
-          <span class="points-stat">Стоимость: <strong>${costText}</strong></span>
-          <span class="points-stat points-days" data-points-days>${daysText}</span>
+          <span class="points-stat">Кликов ≈ <strong>${triesText}</strong></span>
+          <span class="points-stat">Наборы <strong>${packsText}</strong></span>
+          <span class="points-stat">Цена ≈ <strong>${costText}</strong></span>
+          <span class="points-stat points-days" data-cost-days>${daysText}</span>
         </div>
       </div>
+      ${savedCost > 0 ? `<p class="equipment-note">Прежняя цена · ${formatCoins(savedCost)} L. В КПД используется расчёт по очкам.</p>` : ''}
       <div class="enhance-odds">Шанс за клик: ${formatEnhanceOddsLine(artifact)} · ср. +${avgPts.toFixed(2)} очк.</div>
       <div class="compare">
         <div class="compare-row compare-head">
@@ -483,7 +429,18 @@ function buildPointsCompareHtml(artifact, aState, state) {
           <div class="cell cell-next-head">${colHeadLabel(artifact, targetLevel)}</div>
           <div class="cell cell-delta-head">Прирост</div>
         </div>
-        ${statRows}
+        <div class="compare-row">
+          <div class="cell cell-label">${STAT_LABELS[key]}</div>
+          <div class="cell">${formatStatValue(key, currentStats[key])}</div>
+          <div class="cell cell-next">${formatStatValue(key, targetStats[key])}</div>
+          <div class="cell ${deltaClass(delta)}">${delta?.text ?? '—'}</div>
+        </div>
+        <div class="compare-row">
+          <div class="cell cell-label">Очки скрытой силы</div>
+          <div class="cell">${formatPoints(artifact.totalPoints[level])}</div>
+          <div class="cell cell-next">${formatPoints(artifact.totalPoints[targetLevel])}</div>
+          <div class="cell">${pointsText}</div>
+        </div>
       </div>
     </div>
   `;
@@ -548,7 +505,7 @@ function updateAllLudkaCosts(state) {
 }
 
 function buildCompareHtml(artifact, aState, state) {
-  if (hasPointCosts(artifact, aState.level, aState.targetLevel)) return buildPointsCompareHtml(artifact, aState, state);
+  if (isPointsUpgrade(artifact)) return buildPointsCompareHtml(artifact, aState, state);
   const level = aState.level;
   const targetLevel = aState.targetLevel;
   const variant = aState.variant ?? 'normal';
@@ -668,20 +625,6 @@ function getArtifactResaleCostRaw(artifact, aState) {
   return aState.resaleCosts?.[ck] || '';
 }
 
-function tilePointsHtml(artifact, aState, state) {
-  const pts = calcPointsNeeded(artifact, aState.level, aState.targetLevel);
-  if (!pts) return '';
-  const tries = calcExpectedTries(pts, artifact);
-  const costL = calcClickPackCost(tries, artifact);
-  const days = formatCostDaysLabel(costL, calcDailyCoinsTotal(state));
-  return `<span class="tile-cost">${formatCoins(costL)} L</span><span class="tile-cost-dot">·</span><span class="tile-days">~${formatPoints(tries)} кл. · ${days}</span>`;
-}
-
-function tileMetaHtml(artifact, aState, state) {
-  if (hasPointCosts(artifact, aState.level, aState.targetLevel)) return tilePointsHtml(artifact, aState, state);
-  return tileCostHtml(artifact, aState, state);
-}
-
 function tileCostHtml(artifact, aState, state) {
   const ludkaPlan = getLudkaPlan(artifact, aState, state);
   if (ludkaPlan) {
@@ -697,7 +640,7 @@ function tileCostHtml(artifact, aState, state) {
 function updateTileCostForPanel(panel, aState, state) {
   const artifact = findItem(panel.dataset.id);
   if (!artifact) return;
-  const html = tileMetaHtml(artifact, aState, state);
+  const html = tileCostHtml(artifact, aState, state);
   panel.querySelectorAll('[data-tile-cost]').forEach((el) => {
     el.innerHTML = html;
     el.hidden = !html;
@@ -759,7 +702,7 @@ function createArtifactPanel(artifact, state, slot) {
   const aState = getArtifactState(state, artifact.id);
   const expanded = isExpanded(state, artifact.id);
   const keyStat = hasKeyStatGrowth(artifact, aState);
-  const tileMeta = tileMetaHtml(artifact, aState, state);
+  const tileMeta = tileCostHtml(artifact, aState, state);
 
   const panel = document.createElement('article');
   panel.className = `artifact-panel${expanded ? ' expanded' : ''}${keyStat ? ' panel-key-stat' : ''}`;
@@ -877,7 +820,7 @@ function bindEvents(state) {
     });
 
     const costInput = body.querySelector('input[data-field="cost"]');
-    if (costInput && artifact && !hasPointCosts(artifact, aState.level, aState.targetLevel) && !isRateLevelCost(artifact)) {
+    if (costInput && artifact && !isPointsUpgrade(artifact) && !isRateLevelCost(artifact)) {
       costInput.addEventListener('input', () => {
         const ck = costKey(artifact, aState);
         aState.costs[ck] = costInput.value;
@@ -1001,8 +944,8 @@ function updateAllCostDays(state) {
     const artifact = findItem(id);
     const aState = getArtifactState(state, id);
 
-    if (artifact && isRateLevelCost(artifact)) {
-      const cost = calcRateLevelCost(artifact, aState.level, aState.targetLevel, state);
+    if (isPointsUpgrade(artifact) || isRateLevelCost(artifact)) {
+      const cost = getArtifactCostValue(artifact, aState, state);
       const autoEl = body.querySelector('[data-cost-auto]');
       if (autoEl) autoEl.textContent = cost ? `${formatCoins(cost)} L` : '—';
       updateCostDaysForBody(body, cost, state);
@@ -1020,16 +963,6 @@ function updateAllCostDays(state) {
       } else {
         updateCostDaysForBody(body, input.value, state);
       }
-    }
-
-    if (!hasPointCosts(artifact, aState.level, aState.targetLevel)) return;
-    const tries = calcExpectedTries(
-      calcPointsNeeded(artifact, aState.level, aState.targetLevel),
-      artifact,
-    );
-    const daysEl = body.querySelector('[data-points-days]');
-    if (daysEl) {
-      daysEl.textContent = formatCostDaysLabel(calcClickPackCost(tries, artifact), calcDailyCoinsTotal(state));
     }
   });
   document.querySelectorAll('.artifact-panel').forEach((panel) => {

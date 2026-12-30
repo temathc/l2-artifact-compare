@@ -46,6 +46,7 @@ const STAT_LABELS = {
   fixedDamageReceived: 'Фикс. получаемый урон',
   disarmResist: 'Сопр. лишению оружия',
   skillPower: 'Мощность всех умений',
+  skillDamageBonus: 'Бонус к урону от всех умений',
   pSkillPower: 'Мощность физ. умений',
   mSkillPower: 'Мощность маг. умений',
   skillCooldown: 'Перезарядка умений',
@@ -121,7 +122,7 @@ const PERCENT_STAT_KEYS = new Set([
   'damageReceived', 'critDamageReceived', 'paralysisResist', 'imprisonmentResist', 'sleepResist',
   'holdResist', 'shockResist', 'silenceResist', 'fearResist', 'pullResist', 'knockbackResist',
   'suppressionResist', 'pveDamageReceived', 'maxHpPct', 'maxMpPct', 'maxCpPct', 'bowResist',
-  'weaponResist', 'critDamageChance', 'fixedDamageReceived', 'disarmResist', 'skillPower',
+  'weaponResist', 'critDamageChance', 'fixedDamageReceived', 'disarmResist', 'skillPower', 'skillDamageBonus',
   'pSkillPower', 'mSkillPower', 'skillCooldown', 'mpCost', 'critAtkPower', 'normalCritAtkPower',
   'critSkillAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower', 'healingReceived',
   'critRate', 'pSkillCritRate', 'mCritRate', 'holdChance', 'sleepChance', 'paralysisChance', 'shockChance',
@@ -172,8 +173,18 @@ function comparableStats(left, right) {
   return stats;
 }
 
-function hasPointCosts(artifact, from, to) {
-  return artifact?.totalPoints?.[from] != null && artifact.totalPoints[to] != null;
+function isPointsUpgrade(artifact) {
+  return artifact?.kind === 'points';
+}
+
+// Карточка и КПД используют один и тот же переход и округляют стоимость до целых наборов.
+function pointUpgradePlan(artifact, from, to) {
+  const { totalPoints, enhanceOdds, clickPack } = artifact;
+  const points = Math.max(0, totalPoints[to] - totalPoints[from]);
+  const avgPts = enhanceOdds.reduce((sum, o) => sum + o.points * o.chance, 0);
+  const tries = Math.ceil(points / avgPts);
+  const packs = Math.ceil(tries / clickPack.size);
+  return { points, avgPts, tries, packs, costL: packs * clickPack.cost };
 }
 
 function selectedProperty(artifact, item, character) {
@@ -1500,12 +1511,15 @@ const ARTIFACTS = [
   },
 ];
 
-// https://ru.4game.ru/patchnotes/lineage2essence/8304/#a43cc2c5d-0e62-4898-ace0-a3a89272e8a3
-const HIDDEN_POWER_BONUSES = [
-  0, 0.5, 1, 1.6, 2.4, 3, 4, 5, 6, 8, 9, 10.8, 12, 13.2, 14.4, 16.8, 18, 19.2, 20.4, 21.6, 24,
-  24.6, 25.2, 25.8, 26.4, 27, 27.6, 28.2, 28.8, 29.4, 30,
+// Урон умений и сила крита умений совпадают на каждом этапе. У зарядов бонус вдвое выше.
+// https://ru.4game.ru/ru/patchnotes/lineage2essence/6304/ и /8304/, L2J Mobius: 83004, 83008, 83012.
+const HIDDEN_POWER_SKILL_BONUSES = [
+  0, 0.25, 0.5, 0.8, 1.2, 1.5, 2, 2.5, 3, 4, 4.5,
+  5.4, 6, 6.6, 7.2, 8.4, 9, 9.6, 10.2, 10.8, 12,
+  12.3, 12.6, 12.9, 13.2, 13.5, 13.8, 14.1, 14.4, 14.7, 15,
 ];
 
+// Накопленные очки для каждой ячейки. https://www.prideessence.com/en/wiki/dyes
 const HIDDEN_POWER_TOTAL_POINTS = {
   0: 0,
   1: 20,
@@ -1528,6 +1542,16 @@ const HIDDEN_POWER_TOTAL_POINTS = {
   18: 2990,
   19: 3490,
   20: 4090,
+  21: 4790,
+  22: 5690,
+  23: 6790,
+  24: 8090,
+  25: 9590,
+  26: 11290,
+  27: 13190,
+  28: 15290,
+  29: 17590,
+  30: 20090,
 };
 
 // Приоритеты для аналитики КПД (сверху вниз; внутри строки — равный приоритет).
@@ -1548,8 +1572,8 @@ const ANALYTICS_STAT_TIERS = [
     keys: ['soulshotDamage', 'critRate', 'pSkillCritRate', 'mCritRate', 'critRateFlat', 'normalCritRateFlat', 'pSkillCritRateFlat', 'mCritRateFlat'],
   },
   {
-    label: 'Наносимый урон / бонус к урону PvE',
-    keys: ['damageDealt', 'pveDamageBonus'],
+    label: 'Наносимый урон, урон умений и PvE',
+    keys: ['damageDealt', 'skillDamageBonus', 'pveDamageBonus'],
   },
   {
     label: 'Перезарядка умений',
@@ -1595,22 +1619,17 @@ const ANALYTICS_STAT_KEY_WEIGHTS = {
 // Веса групп в порядке ANALYTICS_STAT_TIERS
 const ANALYTICS_TIER_WEIGHTS = [6.8, 4, 2, 4, 1, 1, 1, 1];
 
-const OTHER_UPGRADES = [
-  {
-    id: 'hidden-power',
-    note: 'Для цели выше 20-го уровня введи полную цену перехода в L.',
-    name: 'Скрытая сила',
-    shortName: 'Скрытая сила',
-    category: 'МОДИФИКАЦИЯ',
+function hiddenPower(id, slot, name, statKey, factor = 1) {
+  return {
+    id,
+    name,
+    category: `Скрытая сила · Ячейка ${slot}`,
     icon: 'assets/hidden-power.png',
     kind: 'points',
     minLevel: 0,
-    maxLevel: HIDDEN_POWER_BONUSES.length - 1,
-    statKey: 'soulshotDamage',
-    statLabel: 'Урон зарядов души/духа',
-    levels: Object.fromEntries(
-      HIDDEN_POWER_BONUSES.map((bonus, level) => [level, { soulshotDamage: bonus }]),
-    ),
+    maxLevel: HIDDEN_POWER_SKILL_BONUSES.length - 1,
+    statKey,
+    levels: HIDDEN_POWER_SKILL_BONUSES.map(bonus => ({ [statKey]: bonus * factor })),
     totalPoints: HIDDEN_POWER_TOTAL_POINTS,
     enhanceOdds: [
       { points: 1, chance: 0.6, label: '+1' },
@@ -1620,7 +1639,14 @@ const OTHER_UPGRADES = [
       { points: 5, chance: 0.02, label: '+5' },
     ],
     clickPack: { size: 20, cost: 800 },
-  },
+  };
+}
+
+const OTHER_UPGRADES = [
+  hiddenPower('hidden-power-skill', 2, 'Урон от всех умений', 'skillDamageBonus'),
+  hiddenPower('hidden-power-crit', 3, 'Сила крита умений', 'critSkillAtkPower'),
+  // Прежний идентификатор оставляет сохранённые уровни и цены у зарядов.
+  hiddenPower('hidden-power', 4, 'Урон зарядов', 'soulshotDamage', 2),
   {
     id: 'sayha-blessing',
     name: 'Благословение от Сайхи',
@@ -1641,5 +1667,6 @@ const OTHER_UPGRADES = [
 ];
 
 const OTHER_UPGRADE_GROUPS = [
-  { title: 'Прочие улучшения', ids: ['hidden-power', 'sayha-blessing'] },
+  { title: 'Скрытая сила', ids: ['hidden-power-skill', 'hidden-power-crit', 'hidden-power'] },
+  { title: 'Прочие улучшения', ids: ['sayha-blessing'] },
 ];
