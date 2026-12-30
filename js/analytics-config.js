@@ -14,14 +14,14 @@ const ANALYTICS_LINEAR_STATS = new Set(['soulshotDamage']);
 
 const ANALYTICS_CHARACTER_PRESETS = [
   'skillPower', 'pSkillPower', 'mSkillPower',
-  'critRate', 'mCritRate',
+  'critRate', 'pSkillCritRate', 'mCritRate',
   'damageDealt', 'pveDamageBonus',
   'critSkillAtkPower', 'critAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower',
   'soulshotDamage',
 ];
 
 const ANALYTICS_BUILD_PHYSICAL_STATS = new Set([
-  'pSkillPower', 'pSkillCritAtkPower',
+  'pSkillPower', 'pSkillCritAtkPower', 'pSkillCritRate',
   'pAtk', 'pAtkPct', 'pDefPct', 'pAccuracy',
   'atkSpd', 'atkSpdPct',
   'normalCritAtkPower', 'normalCritRateFlat', 'pSkillCritRateFlat',
@@ -51,8 +51,8 @@ const ANALYTICS_BUILD_RESOLVE_GROUPS = [
     magic: ['mCritRateFlat'],
   },
   {
-    keys: ['critRate', 'mCritRate'],
-    physical: ['critRate'],
+    keys: ['critRate', 'pSkillCritRate', 'mCritRate'],
+    physical: ['pSkillCritRate', 'critRate'],
     magic: ['mCritRate', 'critRate'],
   },
   {

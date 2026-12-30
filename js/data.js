@@ -75,6 +75,7 @@ const STAT_LABELS = {
   pSkillCritRateFlat: 'Шанс Крит. Атк. физ. умений, ед.',
   mCritRateFlat: 'Шанс Крит. Атк. маг. умений, ед.',
   critRate: 'Шанс всех Крит. Атк., %',
+  pSkillCritRate: 'Шанс Крит. Атк. физ. умений, %',
   mCritRate: 'Шанс Крит. Атк. маг. умений, %',
   healingReceived: 'Эффект. получаемого лечения',
   aoeSkillDamageReceived: 'Получ. урон от атак по области, ед.',
@@ -123,7 +124,7 @@ const PERCENT_STAT_KEYS = new Set([
   'weaponResist', 'critDamageChance', 'fixedDamageReceived', 'disarmResist', 'skillPower',
   'pSkillPower', 'mSkillPower', 'skillCooldown', 'mpCost', 'critAtkPower', 'normalCritAtkPower',
   'critSkillAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower', 'healingReceived',
-  'critRate', 'mCritRate', 'holdChance', 'sleepChance', 'paralysisChance', 'shockChance',
+  'critRate', 'pSkillCritRate', 'mCritRate', 'holdChance', 'sleepChance', 'paralysisChance', 'shockChance',
   'silenceChance', 'fearChance', 'imprisonmentChance', 'infectionChance', 'infectionResist',
   'atkSpdPct', 'castSpdPct', 'pCritDamageReceived', 'normalCritDamageReceived', 'mCritDamageReceived',
   'lampExpBonus', 'fortifiedBodyPct', 'damageReflect', 'hpRecoveryBonusPct', 'soulshotDamage',
@@ -209,6 +210,35 @@ function evasionBootsStats(defenseBonus, skillCooldown = 0) {
     str: 1, int: 1, weightLimit: 1000, mDef: 10, maxHp: 200, speed: 8,
     skillCooldown,
   };
+}
+
+// L2Central, свойства кристалла Адена для оружия. Последние пять значений соответствуют Н1–Н5.
+const ADEN_SKILL_CRIT_POWER = [
+  0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 1.7, 1.9, 2.1, 2.3,
+  2.5, 2.7, 2.9, 3.1, 3.3, 3.5, 3.7, 3.9, 4.1, 4.3,
+  5, 5.5, 6, 6.5, 7,
+];
+
+function adenWeaponProperty(label, stat, values, chargeBuild) {
+  const combatPower = [4, 6, 10, 16, 24];
+  const chargeDamage = [2, 3, 4, 5];
+  const levels = {};
+  values.forEach((value, index) => {
+    const level = index + 1;
+    const stats = { [stat]: value };
+    if (level >= 21) stats.combatPower = combatPower[level - 21];
+    if (chargeBuild && level >= 22) stats.soulshotDamage = chargeDamage[level - 22];
+    levels[level] = stats;
+  });
+  return { label, levels, chargeBuild };
+}
+
+function variantStatLabel(artifact, variant, key) {
+  const chargeBuild = artifact.variants?.[variant]?.chargeBuild;
+  if (key === 'soulshotDamage' && chargeBuild) {
+    return chargeBuild === 'physical' ? 'Урон от Зарядов Души' : 'Урон от Зарядов Духа';
+  }
+  return STAT_LABELS[key] ?? key;
 }
 
 const ARTIFACTS = [
@@ -1169,68 +1199,18 @@ const ARTIFACTS = [
       25: 'Н5',
     },
     variants: {
-      chance: {
-        label: 'Шанс маг. крита',
-        statKeys: ['mCritRate', 'combatPower', 'soulshotDamage'],
-        levels: {
-          1: { mCritRate: 3 },
-          2: { mCritRate: 4 },
-          3: { mCritRate: 5 },
-          4: { mCritRate: 6 },
-          5: { mCritRate: 6.5 },
-          6: { mCritRate: 8 },
-          7: { mCritRate: 9 },
-          8: { mCritRate: 10 },
-          9: { mCritRate: 11 },
-          10: { mCritRate: 12 },
-          11: { mCritRate: 14 },
-          12: { mCritRate: 15 },
-          13: { mCritRate: 16 },
-          14: { mCritRate: 17 },
-          15: { mCritRate: 18 },
-          16: { mCritRate: 18.5 },
-          17: { mCritRate: 19 },
-          18: { mCritRate: 19.5 },
-          19: { mCritRate: 20 },
-          20: { mCritRate: 21 },
-          21: { mCritRate: 22, combatPower: 4 },
-          22: { mCritRate: 22, soulshotDamage: 2, combatPower: 6 },
-          23: { mCritRate: 23, soulshotDamage: 3, combatPower: 10 },
-          24: { mCritRate: 24, soulshotDamage: 4, combatPower: 16 },
-          25: { mCritRate: 25, soulshotDamage: 5, combatPower: 24 },
-        },
-      },
-      power: {
-        label: 'Сила маг. крита',
-        statKeys: ['mSkillCritAtkPower', 'combatPower'],
-        levels: {
-          1: { mSkillCritAtkPower: 0.5 },
-          2: { mSkillCritAtkPower: 0.7 },
-          3: { mSkillCritAtkPower: 0.9 },
-          4: { mSkillCritAtkPower: 1.1 },
-          5: { mSkillCritAtkPower: 1.3 },
-          6: { mSkillCritAtkPower: 1.5 },
-          7: { mSkillCritAtkPower: 1.7 },
-          8: { mSkillCritAtkPower: 1.9 },
-          9: { mSkillCritAtkPower: 2.1 },
-          10: { mSkillCritAtkPower: 2.3 },
-          11: { mSkillCritAtkPower: 2.5 },
-          12: { mSkillCritAtkPower: 2.7 },
-          13: { mSkillCritAtkPower: 2.9 },
-          14: { mSkillCritAtkPower: 3.1 },
-          15: { mSkillCritAtkPower: 3.3 },
-          16: { mSkillCritAtkPower: 3.5 },
-          17: { mSkillCritAtkPower: 3.7 },
-          18: { mSkillCritAtkPower: 3.9 },
-          19: { mSkillCritAtkPower: 4.1 },
-          20: { mSkillCritAtkPower: 4.3 },
-          21: { mSkillCritAtkPower: 5, combatPower: 4 },
-          22: { mSkillCritAtkPower: 5.5, combatPower: 6 },
-          23: { mSkillCritAtkPower: 6, combatPower: 10 },
-          24: { mSkillCritAtkPower: 6.5, combatPower: 16 },
-          25: { mSkillCritAtkPower: 7, combatPower: 24 },
-        },
-      },
+      chance: adenWeaponProperty('Шанс маг. крита', 'mCritRate', [
+        3, 4, 5, 6, 6.5, 8, 9, 10, 11, 12,
+        14, 15, 16, 17, 18, 18.5, 19, 19.5, 20, 21,
+        22, 22, 23, 24, 25,
+      ], 'magic'),
+      power: adenWeaponProperty('Сила маг. крита', 'mSkillCritAtkPower', ADEN_SKILL_CRIT_POWER),
+      physicalChance: adenWeaponProperty('Шанс физ. крита', 'pSkillCritRate', [
+        1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5,
+        6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 11,
+        12, 12, 13, 14, 15,
+      ], 'physical'),
+      physicalPower: adenWeaponProperty('Сила физ. крита', 'pSkillCritAtkPower', ADEN_SKILL_CRIT_POWER),
     },
     linkedVariants: true,
     sharedLevelCosts: true,
@@ -1565,7 +1545,7 @@ const ANALYTICS_STAT_TIERS = [
   },
   {
     label: 'Урон зарядов души/духа / шанс критов',
-    keys: ['soulshotDamage', 'critRate', 'mCritRate', 'critRateFlat', 'normalCritRateFlat', 'pSkillCritRateFlat', 'mCritRateFlat'],
+    keys: ['soulshotDamage', 'critRate', 'pSkillCritRate', 'mCritRate', 'critRateFlat', 'normalCritRateFlat', 'pSkillCritRateFlat', 'mCritRateFlat'],
   },
   {
     label: 'Наносимый урон / бонус к урону PvE',
@@ -1594,7 +1574,7 @@ const ANALYTICS_STAT_TIERS = [
 const ANALYTICS_STAT_MERGE_GROUPS = [
   { keys: ['skillPower', 'pSkillPower', 'mSkillPower'], mode: 'max' },
   { keys: ['critAtkPower', 'critSkillAtkPower', 'mSkillCritAtkPower', 'pSkillCritAtkPower'], mode: 'max' },
-  { keys: ['critRate', 'mCritRate'], mode: 'max' },
+  { keys: ['critRate', 'pSkillCritRate', 'mCritRate'], mode: 'max' },
   { keys: ['pAtk', 'mAtk'], mode: 'avg' },
   { keys: ['pAtkPct', 'mAtkPct'], mode: 'avg' },
   { keys: ['pDef', 'mDef'], mode: 'avg' },

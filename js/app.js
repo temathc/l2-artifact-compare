@@ -580,7 +580,7 @@ function buildCompareHtml(artifact, aState, state) {
     `;
   }
   const statRows = statKeys.length
-    ? statKeys.map(key => statRow(key, STAT_LABELS[key], currentStats[key], targetStats[key])).join('')
+    ? statKeys.map(key => statRow(key, variantStatLabel(artifact, variant, key), currentStats[key], targetStats[key])).join('')
     : '<p class="equipment-note">На этих уровнях нет постоянных бонусов.</p>';
 
   const id = artifact.id;

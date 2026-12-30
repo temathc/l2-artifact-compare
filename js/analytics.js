@@ -143,6 +143,8 @@ function artifactVariantLabel(variant) {
     magic: 'маг.',
     power: 'сила маг. крита',
     chance: 'шанс маг. крита',
+    physicalChance: 'шанс физ. крита',
+    physicalPower: 'сила физ. крита',
     granKain: 'Гран Каин',
     valakas: 'Валакас',
   };
@@ -152,6 +154,7 @@ function artifactVariantLabel(variant) {
 function formatLevelLabel(artifact, level, variant) {
   if (isPointsUpgrade(artifact)) return `${level} ур.`;
   if (artifact?.levelLabels?.[level]) return artifact.levelLabels[level];
+  if (artifact.sharedLevelCosts) return String(level);
   if (variant && variant !== 'normal') {
     return `${artifactVariantLabel(variant)} ${level}`;
   }
@@ -184,11 +187,13 @@ function computeWeightedDeltas(artifact, from, to, fromVariant, toVariant, statC
   let weightedScore = 0;
 
   const buildType = AC().getBuildType(character);
+  const chargeBuild = artifact.variants?.[toVariant]?.chargeBuild;
   const deltaByKey = new Map();
   const metaByKey = new Map();
 
   const allKeys = new Set([...Object.keys(fromStats), ...Object.keys(toStats)]);
   for (const key of allKeys) {
+    if (key === 'soulshotDamage' && chargeBuild && chargeBuild !== buildType) continue;
     const fromVal = fromStats[key] ?? 0;
     const toVal = toStats[key] ?? 0;
     const rawDelta = statEffectiveDelta(key, fromVal, toVal);
@@ -202,7 +207,8 @@ function computeWeightedDeltas(artifact, from, to, fromVariant, toVariant, statC
     const meta = metaByKey.get(key) ?? { fromVal: 0, toVal: 0 };
     const enabled = AC().isAnalyticsStatEnabled(statConfig, key);
     const weight = AC().getAnalyticsStatWeight(statConfig, key, character);
-    displayDeltas.push({ key, delta: rawDelta, weight, fromVal: meta.fromVal, toVal: meta.toVal, enabled });
+    const label = variantStatLabel(artifact, toVariant, key);
+    displayDeltas.push({ key, label, delta: rawDelta, weight, fromVal: meta.fromVal, toVal: meta.toVal, enabled });
     if (!enabled) continue;
     if (!weight) continue;
     const contrib = rawDelta * weight;
@@ -292,10 +298,9 @@ function collectUpgradeEntries(id, aState, state) {
   return entries;
 }
 
-function formatStatDelta(key, delta) {
+function formatStatDelta({ key, delta, label }) {
   if (key === 'critRateCap') return delta > 0 ? 'Повышен предел шанса крита' : 'Снижен предел шанса крита';
   if (REDUCTION_STATS.has(key)) delta = -delta;
-  const label = STAT_LABELS[key] ?? key;
   const sign = delta > 0 ? '+' : '';
   const rounded = Math.round(delta * 100) / 100;
   const value = PERCENT_STAT_KEYS.has(key) ? `${sign}${rounded}%` : `${sign}${rounded}`;
@@ -575,7 +580,7 @@ function renderEfficiencyTable(rows, container, state) {
   const renderRow = (row, rank) => {
     const gainText = row.displayDeltas
       .filter((d) => d.enabled)
-      .map((d) => formatStatDelta(d.key, d.delta))
+      .map(formatStatDelta)
       .join(', ');
     const rankClass = rank <= 3 ? ` analytics-rank-${rank}` : '';
     const autoTag = row.ludka ? ' · лудка' : row.auto ? ' · автоцена' : '';
