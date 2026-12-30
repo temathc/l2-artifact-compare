@@ -728,6 +728,65 @@ header h1 {
   gap: 8px;
 }
 
+.manual-cost {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 8px;
+}
+
+.upgrade-price {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(70px, 1fr);
+  flex: 1 1 242px;
+  align-items: start;
+  gap: 4px;
+}
+
+.upgrade-price > .ctrl, .cost-summary, .seal-hint {
+  min-height: 18px;
+}
+
+.seal-hint {
+  display: flex;
+  align-items: center;
+}
+
+.cost-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+
+.seal-toggle, .seal-toggle input {
+  cursor: pointer;
+  accent-color: #e8c86a;
+}
+
+.seal-hint, .seal-unit {
+  color: #9999bb;
+  font-size: 10px;
+}
+
+.seal-toggle:has(:checked), .upgrade-price input[readonly] {
+  color: #e8c86a;
+}
+
+.upgrade-price input[readonly] {
+  background: #232034;
+  border-color: #736039;
+}
+
+.upgrade-price input[aria-invalid="true"] {
+  border-color: #dd8866;
+}
+
+.upgrade-price:has([aria-invalid="true"]) .seal-hint {
+  color: #efab8f;
+}
+
 .cost-input-wrap {
   display: inline-flex;
   align-items: center;

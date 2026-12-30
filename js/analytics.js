@@ -1,24 +1,6 @@
 const AC = () => window.AnalyticsConfig;
 const saveState = (state) => AppState.saveState(state);
 
-const RESALE_COST_ARTIFACT_IDS = new Set([
-  'talisman-bracelet',
-  'agathion-bracelet',
-  'brooch',
-  'silence-gloves',
-  'majestic-gloves',
-  'evasion-boots',
-  'beleth-soul-eater',
-  ...AppState.equipmentSlots.symbols.ids,
-  'aden-soul-crystal-weapon',
-  'aden-soul-crystal-armor',
-  'hardin-soul-crystal',
-  ...AppState.equipmentSlots.rings.ids,
-  ...AppState.equipmentSlots.earrings.ids,
-  'frintezza-necklace',
-  'hell-island-talisman',
-]);
-
 function findArtifact(id) {
   return ARTIFACTS.find((a) => a.id === id) || OTHER_UPGRADES.find((a) => a.id === id);
 }
@@ -58,15 +40,6 @@ function calcDailyCoinsTotal(state) {
 function formatCostDaysLabel(cost, dailyCoins) {
   if (!cost || !dailyCoins) return '—';
   return `${Math.ceil(cost / dailyCoins)} дн.`;
-}
-
-function parseCost(raw) {
-  const n = Number(String(raw).replace(/\s/g, '').replace(',', '.'));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-}
-
-function supportsResaleCost(artifactId) {
-  return RESALE_COST_ARTIFACT_IDS.has(artifactId);
 }
 
 function getArtifactLevels(artifact, variant) {
@@ -233,31 +206,29 @@ function collectUpgradeEntries(id, aState, state) {
     return entries;
   }
 
-  const ludkaCost = getLudkaUpgradeCost(id, aState, state);
-  if (hasUpgrade && ludkaCost > 0) {
-    push({ from, to, fromVariant, toVariant, cost: ludkaCost, costKey: null, auto: true, ludka: true });
+  if (isRateLevelCost(artifact)) {
+    const cost = calcRateLevelCost(artifact, from, to, state);
+    if (cost > 0) push({ from, to, fromVariant, toVariant, cost, costKey: null, auto: true });
+    return entries;
   }
 
-  if (!ludkaCost) {
-    for (const [costKey, costRaw] of Object.entries(aState.costs ?? {})) {
-      const baseCost = parseCost(costRaw);
-      const resaleCost = supportsResaleCost(id) ? parseCost(aState.resaleCosts?.[costKey]) : 0;
-      const cost = Math.max(baseCost - resaleCost, 0);
-      if (!cost) continue;
-      const parsed = parseCostKey(costKey);
-      if (artifact.sharedLevelCosts) {
-        const property = selectedProperty(artifact, aState, state.analytics.character);
-        parsed.fromVariant = parsed.toVariant = property;
-      }
-      push({ ...parsed, cost, costKey, auto: false });
-    }
+  const ludkaCost = getLudkaUpgradeCost(id, aState, state);
+  if (ludkaCost > 0) {
+    if (hasUpgrade) push({ from, to, fromVariant, toVariant, cost: ludkaCost, costKey: null, auto: true, ludka: true });
+    return entries;
+  }
 
-    if (to > from && isRateLevelCost(artifact)) {
-      const cost = calcRateLevelCost(artifact, from, to, state);
-      if (cost > 0) {
-        push({ from, to, fromVariant: 'normal', toVariant: 'normal', cost, costKey: null, auto: true });
-      }
+  // У перехода может быть только цена в печатях, без ручной цены в L.
+  const keys = new Set([...Object.keys(aState.costs ?? {}), ...Object.keys(aState.sealPrices ?? {})]);
+  for (const costKey of keys) {
+    const { net, seals } = manualUpgradePrice(id, aState, costKey);
+    if (!net) continue;
+    const parsed = parseCostKey(costKey);
+    if (artifact.sharedLevelCosts) {
+      const property = selectedProperty(artifact, aState, state.analytics.character);
+      parsed.fromVariant = parsed.toVariant = property;
     }
+    push({ ...parsed, cost: net, costKey, auto: false, seals });
   }
 
   return entries;
@@ -305,6 +276,7 @@ function buildEfficiencyReport(state) {
         cost: entry.cost,
         auto: entry.auto,
         ludka: entry.ludka,
+        seals: entry.seals,
         deltas,
         displayDeltas,
         weightedScore,
@@ -548,14 +520,15 @@ function renderEfficiencyTable(rows, container, state) {
       .map(formatStatDelta)
       .join(', ');
     const rankClass = rank <= 3 ? ` analytics-rank-${rank}` : '';
-    const autoTag = row.ludka ? ' · лудка' : row.auto ? ' · автоцена' : '';
+    const priceTag = row.seals ? ` · ${row.seals.toLocaleString('ru-RU')} печ.`
+      : row.ludka ? ' · лудка' : row.auto ? ' · автоцена' : '';
     const daysText = formatCostDaysLabel(row.cost, dailyCoins);
     return `
       <tr class="${rankClass}">
         <td class="analytics-rank">${rank}</td>
         <td class="analytics-item">
           <div class="analytics-name">${row.name}</div>
-          <div class="analytics-meta">${row.category} · ${row.path}${autoTag}</div>
+          <div class="analytics-meta">${row.category} · ${row.path}${priceTag}</div>
         </td>
         <td class="analytics-cost">${formatCost(row.cost)}<span class="analytics-cost-days">${daysText}</span></td>
         <td class="analytics-gain">${gainText || '—'}</td>

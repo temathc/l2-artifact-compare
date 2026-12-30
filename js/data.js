@@ -114,6 +114,47 @@ const STAT_LABELS = {
 
 // Печати Гирана: 125 шт. за 4000 L
 const GIRAN_SEAL_RATE = { seals: 125, coins: 4000 };
+const COINS_PER_GIRAN_SEAL = GIRAN_SEAL_RATE.coins / GIRAN_SEAL_RATE.seals;
+
+const ITEMS_WITH_RESALE = new Set([
+  'talisman-bracelet',
+  'agathion-bracelet',
+  'brooch',
+  'silence-gloves',
+  'majestic-gloves',
+  'evasion-boots',
+  'beleth-soul-eater',
+  'aden-soul-crystal-weapon',
+  'aden-soul-crystal-armor',
+  'hardin-soul-crystal',
+  'frintezza-necklace',
+  'hell-island-talisman',
+]);
+
+function supportsResaleCost(artifactId) {
+  return ITEMS_WITH_RESALE.has(artifactId)
+    || Object.values(AppState.equipmentSlots).some(slot => slot.ids.includes(artifactId));
+}
+
+function parseCost(raw) {
+  const n = Number(String(raw).replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// Храним ручную цену в L отдельно, чтобы её можно было вернуть, сняв галочку.
+function manualUpgradePrice(id, item, key) {
+  const sealPrice = item.sealPrices?.[key];
+  const useSeals = sealPrice?.enabled === true;
+  const count = String(sealPrice?.count ?? '');
+  const digits = count.replace(/\s/g, '');
+  const coins = Number(digits) * COINS_PER_GIRAN_SEAL;
+  const valid = /^\d+$/.test(digits) && Number.isSafeInteger(coins);
+  const cost = useSeals ? (valid ? String(coins) : '') : (item.costs?.[key] ?? '');
+  const resale = supportsResaleCost(id) ? (item.resaleCosts?.[key] ?? '') : '';
+  const net = Math.max(0, parseCost(cost) - parseCost(resale));
+  const seals = useSeals && valid ? Number(digits) : null;
+  return { cost, resale, net, useSeals, count, seals, invalid: useSeals && !valid };
+}
 
 // Общие единицы и знак улучшения для сравнения и КПД.
 const PERCENT_STAT_KEYS = new Set([

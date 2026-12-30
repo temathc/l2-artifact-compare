@@ -71,28 +71,6 @@ const ARTIFACT_GROUPS = [
   { title: 'Ожерелья', ids: ['frintezza-necklace'] },
 ];
 
-const RESALE_COST_ARTIFACT_IDS = new Set([
-  'talisman-bracelet',
-  'agathion-bracelet',
-  'brooch',
-  'silence-gloves',
-  'majestic-gloves',
-  'evasion-boots',
-  'beleth-soul-eater',
-  ...AppState.equipmentSlots.symbols.ids,
-  'aden-soul-crystal-weapon',
-  'aden-soul-crystal-armor',
-  'hardin-soul-crystal',
-  ...AppState.equipmentSlots.rings.ids,
-  ...AppState.equipmentSlots.earrings.ids,
-  'frintezza-necklace',
-  'hell-island-talisman',
-]);
-
-function supportsResaleCost(artifactId) {
-  return RESALE_COST_ARTIFACT_IDS.has(artifactId);
-}
-
 function findItem(id) {
   return ARTIFACTS.find((a) => a.id === id) || OTHER_UPGRADES.find((a) => a.id === id);
 }
@@ -132,10 +110,7 @@ function getArtifactCostValue(artifact, aState, state) {
   if (isRateLevelCost(artifact)) {
     return calcRateLevelCost(artifact, aState.level, aState.targetLevel, state);
   }
-  const cost = parseFarmValue(getArtifactCostRaw(artifact, aState));
-  if (!supportsResaleCost(artifact.id)) return cost;
-  const resale = parseFarmValue(getArtifactResaleCostRaw(artifact, aState));
-  return Math.max(cost - resale, 0);
+  return manualUpgradePrice(artifact.id, aState, costKey(artifact, aState)).net;
 }
 
 function getGroupedArtifacts() {
@@ -391,7 +366,7 @@ function buildPointsCompareHtml(artifact, aState, state) {
   const targetStats = getLevels(artifact)[targetLevel] ?? {};
   const key = artifact.statKey;
   const { points, tries, avgPts, packs, costL } = pointUpgradePlan(artifact, level, targetLevel);
-  const savedCost = parseFarmValue(getArtifactCostRaw(artifact, aState));
+  const savedCost = parseFarmValue(aState.costs[costKey(artifact, aState)]);
   const dailyCoins = calcDailyCoinsTotal(state);
   const packSize = artifact.clickPack.size;
 
@@ -504,6 +479,57 @@ function updateAllLudkaCosts(state) {
   });
 }
 
+function manualCostHtml(artifact, aState, fromLabel, toLabel) {
+  const id = artifact.id;
+  const { resale, useSeals, count } = manualUpgradePrice(id, aState, costKey(artifact, aState));
+  return `
+    <div class="manual-cost">
+      ${supportsResaleCost(id) ? `<label class="ctrl">Текущий ${fromLabel}
+        <span class="cost-input-wrap">
+          <input type="text" data-field="resaleCost" inputmode="decimal" placeholder="0" value="${AppState.escapeValue(resale)}" />
+          <span class="cost-unit">L</span>
+        </span>
+      </label>` : ''}
+      <div class="upgrade-price">
+        <label class="ctrl" for="${id}-cost">Цена ${fromLabel}→${toLabel}</label>
+        <span class="cost-input-wrap">
+          <input id="${id}-cost" type="text" data-field="cost" inputmode="decimal" placeholder="—" />
+          <span class="cost-unit">L</span>
+        </span>
+        <span class="cost-summary">
+          ${supportsResaleCost(id) ? `<span class="ctrl">Итого <strong class="cost-auto" data-cost-net></strong></span>` : ''}
+          <span class="cost-days" data-cost-days></span>
+        </span>
+        <label class="ctrl seal-toggle">
+          <input type="checkbox" data-field="useSeals" ${useSeals ? 'checked' : ''} />
+          Печати
+        </label>
+        <span class="cost-input-wrap">
+          <input type="text" data-field="sealCount" inputmode="numeric" placeholder="—"
+            aria-label="Количество печатей" aria-describedby="${id}-seal-hint" value="${AppState.escapeValue(count)}" />
+          <span class="seal-unit">шт.</span>
+        </span>
+        <span class="seal-hint" id="${id}-seal-hint" data-seal-hint></span>
+      </div>
+    </div>`;
+}
+
+function updateManualCost(body, artifact, aState, state) {
+  const price = manualUpgradePrice(artifact.id, aState, costKey(artifact, aState));
+  const cost = body.querySelector('[data-field="cost"]');
+  cost.readOnly = price.useSeals;
+  if (cost.value !== price.cost) cost.value = price.cost;
+  const count = body.querySelector('[data-field="sealCount"]');
+  count.setAttribute('aria-invalid', String(price.invalid));
+  const hint = body.querySelector('[data-seal-hint]');
+  hint.textContent = price.invalid
+    ? (price.count.trim() ? 'Нужно целое число ≥ 0' : 'Введи количество')
+    : `${COINS_PER_GIRAN_SEAL} L за печать`;
+  const net = body.querySelector('[data-cost-net]');
+  if (net) net.textContent = formatCoinsLabel(price.net);
+  updateCostDaysForBody(body, price.net, state);
+}
+
 function buildCompareHtml(artifact, aState, state) {
   if (isPointsUpgrade(artifact)) return buildPointsCompareHtml(artifact, aState, state);
   const level = aState.level;
@@ -517,10 +543,6 @@ function buildCompareHtml(artifact, aState, state) {
     getLevels(artifact, targetVariant)[targetLevel] ?? {},
   );
   const statKeys = getAllStatKeys(artifact, currentStats, targetStats, variant, targetVariant);
-  const ck = costKey(artifact, aState);
-  const cost = aState.costs[ck] || '';
-  const resaleCost = aState.resaleCosts?.[ck] || '';
-  const netCost = Math.max(parseFarmValue(cost) - parseFarmValue(resaleCost), 0);
 
   function statRow(key, label, from, to) {
     const delta = formatDelta(key, from, to);
@@ -563,24 +585,7 @@ function buildCompareHtml(artifact, aState, state) {
           </span>
           <span class="cost-days" data-cost-days>${formatCostDaysLabel(autoCost, dailyCoins)}</span>
         </div>`
-    : `<div class="cost-row">
-          ${supportsResaleCost(id) ? `<label class="ctrl">Текущий ${fromLabel}
-            <span class="cost-input-wrap">
-              <input type="text" data-field="resaleCost" inputmode="decimal" placeholder="0" value="${AppState.escapeValue(resaleCost)}" />
-              <span class="cost-unit">L</span>
-            </span>
-          </label>` : ''}
-          <label class="ctrl">Цена ${fromLabel}→${toLabel}
-            <span class="cost-input-wrap">
-              <input type="text" data-field="cost" inputmode="decimal" placeholder="—" value="${AppState.escapeValue(cost)}" />
-              <span class="cost-unit">L</span>
-            </span>
-          </label>
-          ${supportsResaleCost(id) ? `<span class="ctrl">Итого
-            <strong class="cost-auto" data-cost-net>${netCost ? `${formatCoins(netCost)} L` : '—'}</strong>
-          </span>` : ''}
-          <span class="cost-days" data-cost-days>${formatCostDaysLabel(supportsResaleCost(id) ? netCost : cost, dailyCoins)}</span>
-        </div>`;
+    : manualCostHtml(artifact, aState, fromLabel, toLabel);
 
   return `
     <div class="panel-body" data-id="${id}">
@@ -613,16 +618,6 @@ function buildCompareHtml(artifact, aState, state) {
 
 function isSpecialVariant(variant) {
   return !!variant && variant !== 'normal';
-}
-
-function getArtifactCostRaw(artifact, aState) {
-  const ck = costKey(artifact, aState);
-  return aState.costs[ck] || '';
-}
-
-function getArtifactResaleCostRaw(artifact, aState) {
-  const ck = costKey(artifact, aState);
-  return aState.resaleCosts?.[ck] || '';
 }
 
 function tileCostHtml(artifact, aState, state) {
@@ -819,50 +814,33 @@ function bindEvents(state) {
       });
     });
 
-    const costInput = body.querySelector('input[data-field="cost"]');
-    if (costInput && artifact && !isPointsUpgrade(artifact) && !isRateLevelCost(artifact)) {
-      costInput.addEventListener('input', () => {
-        const ck = costKey(artifact, aState);
-        aState.costs[ck] = costInput.value;
-        saveState(state);
-        if (supportsResaleCost(artifact.id)) {
-          const resaleInput = body.querySelector('input[data-field="resaleCost"]');
-          const resaleRaw = resaleInput ? resaleInput.value : '';
-          const net = Math.max(parseFarmValue(costInput.value) - parseFarmValue(resaleRaw), 0);
-          const netEl = body.querySelector('[data-cost-net]');
-          if (netEl) netEl.textContent = net ? `${formatCoins(net)} L` : '—';
-          updateCostDaysForBody(body, net, state);
-        } else {
-          updateCostDaysForBody(body, costInput.value, state);
-        }
-        const panel = body.closest('.artifact-panel');
-        if (panel) {
-          updateTileCostForPanel(panel, aState, state);
-          updateLudkaCostForBody(panel.querySelector('.panel-body'), artifact, aState, state);
-        }
-      });
-    }
-
-    const resaleInput = body.querySelector('input[data-field="resaleCost"]');
-    if (resaleInput && artifact && supportsResaleCost(artifact.id)) {
-      resaleInput.addEventListener('input', () => {
-        const ck = costKey(artifact, aState);
-        if (!aState.resaleCosts) aState.resaleCosts = {};
-        aState.resaleCosts[ck] = resaleInput.value;
-        saveState(state);
-        const costInputEl = body.querySelector('input[data-field="cost"]');
-        const baseCost = costInputEl ? costInputEl.value : '';
-        const net = Math.max(parseFarmValue(baseCost) - parseFarmValue(resaleInput.value), 0);
-        const netEl = body.querySelector('[data-cost-net]');
-        if (netEl) netEl.textContent = net ? `${formatCoins(net)} L` : '—';
-        updateCostDaysForBody(body, net, state);
-        const panel = body.closest('.artifact-panel');
-        if (panel) {
-          updateTileCostForPanel(panel, aState, state);
-          updateLudkaCostForBody(panel.querySelector('.panel-body'), artifact, aState, state);
-        }
-      });
-    }
+    const manual = body.querySelector('.manual-cost');
+    if (!manual) return;
+    manual.addEventListener('input', ({ target }) => {
+      const key = costKey(artifact, aState);
+      switch (target.dataset.field) {
+        case 'cost':
+          if (target.readOnly) return;
+          aState.costs[key] = target.value;
+          break;
+        case 'resaleCost':
+          aState.resaleCosts[key] = target.value;
+          break;
+        case 'sealCount':
+        case 'useSeals':
+          aState.sealPrices ??= {};
+          aState.sealPrices[key] = {
+            enabled: manual.querySelector('[data-field="useSeals"]').checked,
+            count: manual.querySelector('[data-field="sealCount"]').value,
+          };
+          break;
+        default:
+          return;
+      }
+      saveState(state);
+      updateManualCost(body, artifact, aState, state);
+      updateTileCostForPanel(body.closest('.artifact-panel'), aState, state);
+    });
   });
 }
 
@@ -952,18 +930,7 @@ function updateAllCostDays(state) {
       return;
     }
 
-    const input = body.querySelector('input[data-field="cost"]');
-    if (input) {
-      if (supportsResaleCost(id)) {
-        const resaleInput = body.querySelector('input[data-field="resaleCost"]');
-        const net = Math.max(parseFarmValue(input.value) - parseFarmValue(resaleInput?.value), 0);
-        const netEl = body.querySelector('[data-cost-net]');
-        if (netEl) netEl.textContent = net ? `${formatCoins(net)} L` : '—';
-        updateCostDaysForBody(body, net, state);
-      } else {
-        updateCostDaysForBody(body, input.value, state);
-      }
-    }
+    if (body.querySelector('.manual-cost')) updateManualCost(body, artifact, aState, state);
   });
   document.querySelectorAll('.artifact-panel').forEach((panel) => {
     const id = panel.dataset.id;
